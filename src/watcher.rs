@@ -36,6 +36,10 @@ const MOVE_TTL: u64 = 24 * 3600;
 
 pub enum Cmd {
     Refresh,
+    /// Ask GitHub for the latest Watcher release now.
+    UpdateCheck,
+    /// Download, verify and hand over the latest release (see `run`'s `restart`).
+    UpdateInstall,
     /// The GitHub token was set or removed: forget the last GitHub error and check right away.
     GithubNow,
     ConfigChanged,
@@ -101,6 +105,10 @@ pub struct Config {
     pub notify_wt: bool,
     /// View shown in the window: "wt" (Watcher ranking), "pw" or "bw".
     pub view: String,
+    /// Look for a new Watcher release at start and every few hours.
+    pub check_updates: bool,
+    /// Version whose "what's new" was last shown ("0": an install that predates this setting).
+    pub last_version: String,
 }
 
 impl Default for Config {
@@ -137,6 +145,8 @@ impl Default for Config {
             notify_bw: true,
             notify_wt: false,
             view: "wt".into(),
+            check_updates: true,
+            last_version: String::new(),
         }
     }
 }
@@ -319,6 +329,107 @@ struct Saved {
     gh_blocked: HashMap<String, Blocked>,
     /// PortWatch tracker entries that are taken down, gone or have no public code (from tracker.json).
     pw_gone: Vec<Value>,
+    update: UpdateInfo,
+}
+
+/// The latest Watcher release on GitHub, and where an install stands.
+#[derive(Serialize, Deserialize, Default, Clone)]
+#[serde(default)]
+struct UpdateInfo {
+    checked_at: u64,
+    latest: Option<String>,
+    page: Option<String>,
+    asset: Option<String>,
+    sha256: Option<String>,
+    notified: Option<String>,
+    /// Bold headlines of the release's "## New" section, for the update button's tooltip.
+    highlights: Vec<String>,
+    /// "", "downloading" or "error" (not kept across launches).
+    #[serde(skip)]
+    state: String,
+    #[serde(skip)]
+    error: Option<Msg>,
+}
+
+const UPDATE_REPO: &str = "KatanaCZ/Watcher";
+const UPDATE_EVERY: u64 = 6 * 3600;
+
+/// "1.4.0" < "1.10.0": compare numerically, ignoring a leading "v".
+fn newer(latest: &str, current: &str) -> bool {
+    let parts = |v: &str| -> Vec<u64> { v.trim_start_matches('v').split('.').map(|x| x.parse().unwrap_or(0)).collect() };
+    parts(latest) > parts(current)
+}
+
+fn check_update(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
+    st.update.checked_at = now();
+    let url = format!("https://api.github.com/repos/{UPDATE_REPO}/releases/latest");
+    let Ok(Some((body, _))) = get(agent, &url, None, cfg.github_token.as_deref()) else {
+        return;
+    };
+    let Ok(rel) = serde_json::from_str::<Value>(&body) else { return };
+    let Some(tag) = rel["tag_name"].as_str() else { return };
+    let asset = rel["assets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|a| a["name"].as_str() == Some("Watcher.exe"))
+        .and_then(|a| a["browser_download_url"].as_str())
+        .filter(|u| u.starts_with(&format!("https://github.com/{UPDATE_REPO}/releases/download/")))
+        .map(String::from);
+    // The release notes end with "SHA-256 of `Watcher.exe`: `<64 hex>`".
+    let notes = rel["body"].as_str().unwrap_or("");
+    let sha256 = notes.find("SHA-256 of `Watcher.exe`: `").and_then(|i| {
+        let h = &notes[i + "SHA-256 of `Watcher.exe`: `".len()..];
+        let h = &h[..h.find('`')?];
+        (h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit())).then(|| h.to_lowercase())
+    });
+    // Headlines: the **bold** lead of each line in the "## New" section, at most five.
+    let new_section = notes.find("## New").map(|i| &notes[i..]).map(|s| match s[3..].find("\n## ") {
+        Some(j) => &s[..j + 3],
+        None => s,
+    });
+    st.update.highlights = new_section
+        .unwrap_or("")
+        .split("**")
+        .skip(1)
+        .step_by(2)
+        .map(|h| h.trim().trim_end_matches(':').to_string())
+        .filter(|h| !h.is_empty() && h.len() < 120)
+        .take(5)
+        .collect();
+    st.update.latest = Some(tag.trim_start_matches('v').to_string());
+    st.update.page = rel["html_url"].as_str().filter(|u| u.starts_with("https://github.com/")).map(String::from);
+    st.update.asset = asset;
+    st.update.sha256 = sha256;
+    let available = newer(tag, env!("CARGO_PKG_VERSION"));
+    if available && st.update.notified.as_deref() != Some(tag) && cfg.notify {
+        st.update.notified = Some(tag.to_string());
+        let _ = toast(cfg, &i18n::t("toast.update"), &[i18n::ta("toast.update.body", [tag.trim_start_matches('v')])]);
+    }
+}
+
+/// Downloads the release, checks its SHA-256 against the release notes and writes it next to the
+/// running exe as Watcher.new.exe. Returns that path.
+fn download_update(agent: &ureq::Agent, st: &Saved) -> Result<PathBuf, Msg> {
+    use sha2::{Digest, Sha256};
+    let (Some(url), Some(expected)) = (st.update.asset.clone(), st.update.sha256.clone()) else {
+        return Err(Msg::plain("upd.err.nohash"));
+    };
+    let mut resp = agent.get(&url).header("User-Agent", UA).call().map_err(|e| Msg::new("upd.err.download", [e.to_string()]))?;
+    if resp.status().as_u16() >= 400 {
+        return Err(Msg::new("upd.err.download", [format!("HTTP {}", resp.status().as_u16())]));
+    }
+    let bytes = resp.body_mut().with_config().limit(64 * 1024 * 1024).read_to_vec().map_err(|e| Msg::new("upd.err.download", [e.to_string()]))?;
+    let got: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    if got != expected {
+        log_line(&format!("update: SHA-256 mismatch (expected {expected}, got {got})"));
+        return Err(Msg::plain("upd.err.hash"));
+    }
+    let exe = std::env::current_exe().map_err(|e| Msg::new("upd.err.write", [e.to_string()]))?;
+    let new = exe.with_file_name("Watcher.new.exe");
+    fs::write(&new, &bytes).map_err(|e| Msg::new("upd.err.write", [e.to_string()]))?;
+    log_line(&format!("update: {} bytes downloaded and verified", bytes.len()));
+    Ok(new)
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -1368,7 +1479,24 @@ fn wt_scores(m: &Merged) -> (f64, f64, f64, f64, bool, f64, [f64; 5]) {
     (r1(base), r1(high), r1(mid), r1(low), tested_low, (conf * 100.0).round() / 100.0, [p, fv, sv, gv, hv.unwrap_or(-1.0)])
 }
 
+/// Why a build's code can't be downloaded: "dmca", "removed" or "private" (no public repository).
+fn wt_unavailable(st: &Saved, repo: Option<&str>) -> Option<&'static str> {
+    let Some(repo) = repo else { return Some("private") };
+    let key = repo.to_lowercase();
+    if let Some(b) = st.gh_blocked.get(&key) {
+        return Some(if b.code == 451 { "dmca" } else { "removed" });
+    }
+    // PortWatch's tracker may know before Watcher's next GitHub check.
+    let gone = st.pw_gone.iter().find(|e| e["repo"].as_str().is_some_and(|r| r.eq_ignore_ascii_case(repo)))?;
+    let note = gone["note"].as_str().unwrap_or("");
+    if gone["note"].is_null() && gone["missing"].as_bool() != Some(true) {
+        return None;
+    }
+    Some(if note.contains("DMCA") && !note.contains("No DMCA") { "dmca" } else { "removed" })
+}
+
 /// The Watcher ranking, best first, as UI cards (without history and commits).
+/// Builds that can't be downloaded come after all the others.
 fn wt_ranked(st: &Saved, cfg: &Config) -> Vec<Value> {
     let mut out: Vec<Value> = wt_merge(st, cfg)
         .into_iter()
@@ -1390,13 +1518,18 @@ fn wt_ranked(st: &Saved, cfg: &Config) -> Vec<Value> {
                 "vram": m.vram,
                 "ram": m.ram,
                 "lowEnd": m.low,
+                "unavailable": wt_unavailable(st, m.repo.as_deref()),
                 "m": { "p": ms[0], "f": ms[1], "s": ms[2], "g": ms[3], "h": if ms[4] < 0.0 { Value::Null } else { json!(ms[4]) } },
             })
         })
         .collect();
     out.sort_by(|a, b| {
         let (sa, sb) = (f(&a["score"]).unwrap_or(0.0), f(&b["score"]).unwrap_or(0.0));
-        sb.total_cmp(&sa).then(f(&b["conf"]).unwrap_or(0.0).total_cmp(&f(&a["conf"]).unwrap_or(0.0)))
+        a["unavailable"]
+            .is_string()
+            .cmp(&b["unavailable"].is_string())
+            .then(sb.total_cmp(&sa))
+            .then(f(&b["conf"]).unwrap_or(0.0).total_cmp(&f(&a["conf"]).unwrap_or(0.0)))
     });
     out
 }
@@ -1409,6 +1542,7 @@ fn wt_recs(ranked: &[Value]) -> Value {
         for vendor in ["NVIDIA", "AMD"] {
             let mut list: Vec<&Value> = ranked
                 .iter()
+                .filter(|v| v["unavailable"].is_null())
                 .filter(|v| v["vendors"].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(vendor))))
                 .filter(|v| tier != "low" || v["tiers"]["testedLow"].as_bool() == Some(true))
                 .collect();
@@ -1419,6 +1553,7 @@ fn wt_recs(ranked: &[Value]) -> Value {
             if tier == "low" && top.is_empty() {
                 let mut near: Vec<&Value> = ranked
                     .iter()
+                    .filter(|v| v["unavailable"].is_null())
                     .filter(|v| v["vendors"].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(vendor))))
                     .filter(|v| f(&v["vram"]).is_some())
                     .collect();
@@ -1743,6 +1878,20 @@ fn payload(cfg: &Config, st: &Saved, busy: bool) -> String {
     out.insert("bw".into(), bw_payload(st, t));
     out.insert("wt".into(), wt_payload(st, cfg, t));
     out.insert("unavailable".into(), unavailable(st));
+    out.insert(
+        "update".into(),
+        json!({
+            "current": env!("CARGO_PKG_VERSION"),
+            "latest": st.update.latest,
+            "available": st.update.latest.as_deref().is_some_and(|l| newer(l, env!("CARGO_PKG_VERSION"))),
+            "installable": st.update.asset.is_some() && st.update.sha256.is_some(),
+            "highlights": st.update.highlights,
+            "page": st.update.page,
+            "checkedAt": st.update.checked_at,
+            "state": st.update.state,
+            "error": st.update.error,
+        }),
+    );
     Value::Object(out).to_string()
 }
 
@@ -1790,7 +1939,7 @@ fn bw_payload(st: &Saved, t: u64) -> Value {
 
 // ---------- loop ----------
 
-pub fn run(cfg: SharedConfig, send: impl Fn(String), rx: Receiver<Cmd>) {
+pub fn run(cfg: SharedConfig, send: impl Fn(String), restart: impl Fn(PathBuf), rx: Receiver<Cmd>) {
     let mut st = Saved::load();
     // The removed / private list comes from tracker.json: read it in full once if it isn't known yet.
     if st.pw_gone.is_empty() {
@@ -1877,6 +2026,9 @@ pub fn run(cfg: SharedConfig, send: impl Fn(String), rx: Receiver<Cmd>) {
                 send(payload(&c, &st, true));
                 check_github(&agent, &c, &mut st);
             }
+            if c.check_updates && now().saturating_sub(st.update.checked_at) >= UPDATE_EVERY {
+                check_update(&agent, &c, &mut st);
+            }
             let present = wt_update(&mut st, &c);
             prune(&mut st, &present);
             st.save();
@@ -1894,6 +2046,27 @@ pub fn run(cfg: SharedConfig, send: impl Fn(String), rx: Receiver<Cmd>) {
                 send(payload(&c, &st, true));
             }
             Ok(Cmd::ConfigChanged) => {}
+            Ok(Cmd::UpdateCheck) => {
+                check_update(&agent, &c, &mut st);
+                st.update.error = None;
+                st.save();
+            }
+            Ok(Cmd::UpdateInstall) => {
+                st.update.state = "downloading".into();
+                st.update.error = None;
+                send(payload(&c, &st, false));
+                match download_update(&agent, &st) {
+                    Ok(path) => {
+                        st.save();
+                        restart(path);
+                    }
+                    Err(m) => {
+                        log_line(&format!("update failed: {}", m.text));
+                        st.update.state = "error".into();
+                        st.update.error = Some(m);
+                    }
+                }
+            }
             Ok(Cmd::GithubNow) => {
                 st.github_msg = None;
                 st.github_at = 0;

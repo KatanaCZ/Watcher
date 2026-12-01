@@ -1698,10 +1698,11 @@ dependencies = [
 
 [[package]]
 name = "portwatch-watcher"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sha2",
  "tao",
  "tauri-winrt-notification",
  "tray-icon",

@@ -99,6 +99,13 @@ fn template(lang: Lang, key: &str) -> Option<&'static str> {
         "repo.blocked" => ("{0}: repository blocked by GitHub for legal reasons (HTTP 451, usually a DMCA takedown)", "{0} : dépôt bloqué par GitHub pour raisons légales (HTTP 451, en général une demande DMCA)"),
         "repo.gone" => ("{0}: repository no longer found on GitHub (HTTP {1})", "{0} : dépôt introuvable sur GitHub (HTTP {1})"),
         "repo.back" => ("{0}: repository available again on GitHub", "{0} : dépôt de nouveau disponible sur GitHub"),
+        "toast.update" => ("Watcher update available", "Mise à jour de Watcher disponible"),
+        "toast.update.body" => ("Version {0} is out: open Watcher to install it.", "La version {0} est sortie : ouvre Watcher pour l'installer."),
+        "upd.err.nohash" => ("This release has no published SHA-256: download it from GitHub instead.", "Cette release n'a pas d'empreinte SHA-256 publiée : télécharge-la depuis GitHub."),
+        "upd.err.hash" => ("The download doesn't match the release's SHA-256: nothing was installed.", "Le fichier téléchargé ne correspond pas à l'empreinte SHA-256 de la release : rien n'a été installé."),
+        "upd.err.download" => ("Download failed: {0}", "Échec du téléchargement : {0}"),
+        "upd.err.write" => ("Can't write next to Watcher.exe ({0}): download it from GitHub instead.", "Impossible d'écrire à côté de Watcher.exe ({0}) : télécharge-la depuis GitHub."),
+        "upd.err.replace" => ("Can't replace Watcher.exe ({0}): download it from GitHub instead.", "Impossible de remplacer Watcher.exe ({0}) : télécharge-la depuis GitHub."),
         "mass" => ("Massive ranking change: notifications held for this update", "Changement massif du classement : notifications suspendues pour cette mise à jour"),
         // errors
         "err.notfound" => ("{0} can no longer be found on the site (HTTP {1}).", "{0} est introuvable sur le site (HTTP {1})."),

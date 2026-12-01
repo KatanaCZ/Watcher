@@ -329,6 +329,25 @@ select option { background: #0a1220; }
 body.compact .meas, body.compact .tiers { display: none; }
 @media (max-width: 860px) { .recs { grid-template-columns: 1fr; } .meas { grid-template-columns: repeat(3, 1fr); } }
 
+/* "What's new" window, shown once after an update */
+.wn-scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(2, 4, 8, .7); backdrop-filter: blur(4px); }
+.wn-box { width: min(560px, calc(100vw - 40px)); max-height: calc(100vh - 80px); overflow-y: auto; padding: 26px 28px 22px; }
+.wn-box h2 { font-family: var(--display); font-size: 24px; margin: 0 0 4px; }
+.wn-box .sub { margin: 0 0 14px; }
+.wn-box h3 { font: 700 12px var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--cyan); margin: 16px 0 8px; }
+.wn-box ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.wn-box li { padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--cyan); background: var(--panel-2); border-radius: 4px; font-size: 13.5px; color: var(--ink-2); }
+.wn-box li b { display: block; color: var(--ink); font-size: 14.5px; margin-bottom: 2px; }
+.wn-box .btn-row { justify-content: flex-end; margin-top: 18px; }
+
+/* Update button */
+.btn.upd { border-color: rgba(43, 255, 176, .55); background: rgba(43, 255, 176, .1); color: var(--green); }
+.btn.upd:hover { border-color: var(--green); box-shadow: 0 0 16px rgba(43, 255, 176, .45); }
+.btn.upd[disabled] { opacity: .7; }
+.upd-status { font-size: 12.5px; color: var(--muted); }
+.upd-status.ok { color: var(--green); }
+.upd-status.err { color: #ffb3c1; }
+
 /* Unavailable repositories: nav button and panel */
 .icon-btn.ubtn { position: relative; }
 .icon-btn .count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--red); color: #fff; font: 700 11px/18px var(--body); text-align: center; box-shadow: 0 0 10px rgba(255, 77, 109, .6); }
@@ -359,6 +378,9 @@ body.compact .meas, body.compact .tiers { display: none; }
 .gh-badge svg { width: 14px; height: 14px; fill: currentColor; }
 .gh-badge:hover { color: var(--ink); border-color: var(--cyan); background: rgba(var(--c-rgb), .14); box-shadow: var(--glow-c); }
 .commit .src + .gh-badge { margin-left: 12px; }
+.effort.is-unavail { opacity: .5; }
+.effort.is-unavail .e-rank { color: var(--faint) !important; text-shadow: none !important; background: none !important; -webkit-text-fill-color: currentColor; }
+.unavail-sep { list-style: none; margin: 10px 0 2px; color: var(--muted); font-size: 12.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 
 /* runs-on labels, filters, taken-down repositories */
 .tag.tag-os { border-color: rgba(148, 163, 184, .4); color: var(--ink-2); }
@@ -407,6 +429,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     </div>
     <span class="spacer"></span>
     <div class="status" id="status"></div>
+    <button class="btn upd" id="update-btn" type="button" hidden></button>
     <button class="btn primary" id="refresh" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span data-i18n="refresh"></span></button>
     <button class="icon-btn ubtn" id="open-unavail" type="button" data-i18n-title="u.title" data-i18n-aria="u.title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M4.5 4.5l15 15"/></svg><span class="count" id="unavail-count" hidden></span></button>
     <button class="icon-btn" id="open-settings" type="button" data-i18n-title="settings" data-i18n-aria="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -618,6 +641,14 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   <footer><span class="slashes">///</span> <span id="footer-text"></span></footer>
 </main>
 
+<div class="wn-scrim" id="whatsnew" hidden>
+  <div class="hud wn-box" role="dialog" aria-modal="true">
+    <h2 id="wn-title"></h2>
+    <p class="sub" data-i18n="wn.sub"></p>
+    <div id="wn-body"></div>
+    <div class="btn-row"><button class="btn primary" type="button" id="wn-ok" data-i18n="wn.ok"></button></div>
+  </div>
+</div>
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="udrawer" data-i18n-aria="u.title">
   <div class="drawer-head">
@@ -723,6 +754,8 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     <fieldset>
       <legend data-i18n="s.about"></legend>
       <div class="row"><div><span class="lbl">Watcher</span><small><span id="about-version"></span> · <span data-i18n="s.aboutText"></span></small><small data-i18n="s.aboutLegal"></small></div></div>
+      <div class="row"><div><span class="lbl" data-i18n="s.updAuto"></span><small data-i18n="s.updAutoHelp"></small></div><label class="switch"><input type="checkbox" id="check_updates"><i></i></label></div>
+      <div class="btn-row" style="align-items:center"><button class="btn" type="button" id="update-check" data-i18n="s.updCheck"></button><span class="upd-status" id="update-status"></span></div>
       <div class="btn-row"><button class="btn" type="button" data-act="open-notif-settings" data-i18n="s.winNotif"></button></div>
     </fieldset>
   </form>
@@ -746,7 +779,18 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'u.site.pw': 'PortWatch VI race', 'u.site.bw': 'BuildWatch', 'u.site.pw-tracker': 'PortWatch tracker', 'u.site.pw-watch': 'PortWatch watchlist',
       'u.seen': 'Seen by Watcher {0}', 'u.http': 'HTTP {0}', 'u.notePw': 'PortWatch VI says', 'u.notice': 'DMCA notice on GitHub', 'u.lastCommit': 'Last known commit {0}',
       'u.empty': 'Nothing here.',
+      'upd.tip': 'What’s new in {0}:', 'wn.title': 'Watcher has been updated to {0}', 'wn.sub': 'Here is what’s new.', 'wn.ok': 'Got it', 'wn.version': 'Version {0}',
+      'upd.btn': 'Update to {0}', 'upd.busy': 'Downloading {0}…',
+      'upd.confirm': 'Install Watcher {0}?\n\nWatcher downloads it from GitHub, checks it against the SHA-256 published with the release, replaces Watcher.exe and restarts. Your settings and history are kept.',
+      'upd.latest': 'Watcher {0} is up to date.', 'upd.avail': 'Version {0} is available.', 'upd.checking': 'Checking…',
+      'upd.manual': 'Version {0} is available, but it can’t be installed from here: open the release page.',
+      's.updAuto': 'Check for updates', 's.updAutoHelp': 'At start and every 6 hours, on GitHub. A notification tells you once per new version.', 's.updCheck': 'Check now',
       'gh.open': 'Open {0} on GitHub',
+      'wt.unavailSep': 'Code no longer available: not recommended',
+      'wt.unavailBadge.dmca': 'DMCA', 'wt.unavailBadge.removed': 'Removed', 'wt.unavailBadge.private': 'No public code',
+      'wt.unavail.dmca': 'Taken down after a DMCA notice: it can no longer be downloaded, so Watcher does not recommend it',
+      'wt.unavail.removed': 'Repository removed or made private: it can no longer be downloaded, so Watcher does not recommend it',
+      'wt.unavail.private': 'No public code: it can’t be downloaded, so Watcher does not recommend it',
       'wt.recs.noneLow': 'No {0} build tested on an 8 GB card yet.',
       'wt.recs.near': 'Least demanding builds measured, at 1440p upscaled to 4K: probably too heavy for 8 GB at that setting.',
       'f.anyGpu': 'All GPUs', 'f.anyOs': 'All systems', 'f.empty': 'No build matches these filters.',
@@ -859,6 +903,9 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'm.update.recovered': 'Site data is readable again', 'm.mass': 'Massive ranking change: notifications held for this update',
       'm.err.notfound': '{0} can no longer be found on the site (HTTP {1}).', 'm.err.forbidden': 'The site refuses access to {0} (HTTP {1}).',
       'm.err.server': 'The site is not responding properly (HTTP {0}).', 'm.err.unreachable': 'Cannot reach {0} ({1}).',
+      'm.upd.err.nohash': 'This release has no published SHA-256: download it from GitHub instead.',
+      'm.upd.err.hash': 'The download doesn’t match the release’s SHA-256: nothing was installed.',
+      'm.upd.err.download': 'Download failed: {0}', 'm.upd.err.write': 'Can’t write next to Watcher.exe ({0}): download it from GitHub instead.',
       'm.err.json': '{0} is no longer valid JSON ({1}).', 'm.err.nobuilds': 'community.json no longer contains the “builds” list.',
       'm.err.noscore': 'No readable score in community.json (“lab.score” field missing).',
       'm.err.nousable': 'No usable build in community.json (“status” or “testers” fields changed?).',
@@ -874,7 +921,18 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'u.site.pw': 'Course PortWatch VI', 'u.site.bw': 'BuildWatch', 'u.site.pw-tracker': 'Tracker PortWatch', 'u.site.pw-watch': 'Watchlist PortWatch',
       'u.seen': 'Constaté par Watcher {0}', 'u.http': 'HTTP {0}', 'u.notePw': 'Selon PortWatch VI', 'u.notice': 'Avis DMCA sur GitHub', 'u.lastCommit': 'Dernier commit connu {0}',
       'u.empty': 'Rien ici.',
+      'upd.tip': 'Nouveautés de la {0} :', 'wn.title': 'Watcher a été mis à jour en {0}', 'wn.sub': 'Voici ce qui change.', 'wn.ok': 'Compris', 'wn.version': 'Version {0}',
+      'upd.btn': 'Mettre à jour en {0}', 'upd.busy': 'Téléchargement de {0}…',
+      'upd.confirm': 'Installer Watcher {0} ?\n\nWatcher la télécharge depuis GitHub, la vérifie avec l’empreinte SHA-256 publiée avec la release, remplace Watcher.exe et redémarre. Tes paramètres et ton historique sont gardés.',
+      'upd.latest': 'Watcher {0} est à jour.', 'upd.avail': 'La version {0} est disponible.', 'upd.checking': 'Vérification…',
+      'upd.manual': 'La version {0} est disponible, mais ne peut pas être installée d’ici : ouvre la page de la release.',
+      's.updAuto': 'Rechercher les mises à jour', 's.updAutoHelp': 'Au lancement et toutes les 6 heures, sur GitHub. Une notification te prévient une fois par nouvelle version.', 's.updCheck': 'Vérifier maintenant',
       'gh.open': 'Ouvrir {0} sur GitHub',
+      'wt.unavailSep': 'Code plus disponible : non recommandés',
+      'wt.unavailBadge.dmca': 'DMCA', 'wt.unavailBadge.removed': 'Supprimé', 'wt.unavailBadge.private': 'Sans code public',
+      'wt.unavail.dmca': 'Retiré après une demande DMCA : il ne peut plus être téléchargé, Watcher ne le recommande donc pas',
+      'wt.unavail.removed': 'Dépôt supprimé ou passé en privé : il ne peut plus être téléchargé, Watcher ne le recommande donc pas',
+      'wt.unavail.private': 'Pas de code public : il ne peut pas être téléchargé, Watcher ne le recommande donc pas',
       'wt.recs.noneLow': 'Aucun build {0} testé sur une carte 8 Go pour l’instant.',
       'wt.recs.near': 'Les moins gourmands mesurés, en 1440p upscalé en 4K : probablement trop lourds pour 8 Go à ce réglage.',
       'f.anyGpu': 'Toutes les cartes', 'f.anyOs': 'Tous les systèmes', 'f.empty': 'Aucun build ne correspond à ces filtres.',
@@ -987,6 +1045,9 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'm.update.recovered': 'Les données du site sont de nouveau lisibles', 'm.mass': 'Changement massif du classement : notifications suspendues pour cette mise à jour',
       'm.err.notfound': '{0} est introuvable sur le site (HTTP {1}).', 'm.err.forbidden': 'Le site refuse l’accès à {0} (HTTP {1}).',
       'm.err.server': 'Le site répond mal (HTTP {0}).', 'm.err.unreachable': 'Impossible de joindre {0} ({1}).',
+      'm.upd.err.nohash': 'Cette release n’a pas d’empreinte SHA-256 publiée : télécharge-la depuis GitHub.',
+      'm.upd.err.hash': 'Le fichier téléchargé ne correspond pas à l’empreinte SHA-256 de la release : rien n’a été installé.',
+      'm.upd.err.download': 'Échec du téléchargement : {0}', 'm.upd.err.write': 'Impossible d’écrire à côté de Watcher.exe ({0}) : télécharge-la depuis GitHub.',
       'm.err.json': '{0} n’est plus un JSON valide ({1}).', 'm.err.nobuilds': 'community.json ne contient plus la liste « builds ».',
       'm.err.noscore': 'Aucun score lisible dans community.json (champ « lab.score » introuvable).',
       'm.err.nousable': 'Aucun build exploitable dans community.json (champs « status » ou « testers » changés ?).',
@@ -1302,6 +1363,8 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     if (src === 'bw') renderBW(d);
     if (src === 'wt') renderWT(d);
     renderUnavail(d);
+    renderUpdate(d);
+    renderWhatsNew(d);
     // Change log: this site's events plus shared ones (commits); the Watcher view shows everything.
     const events = d.events.filter((e) => src === 'wt' || !e.src || e.src === src);
     $('#log').innerHTML = events.length
@@ -1411,13 +1474,13 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       + `<span>${esc(t('wt.tiers.mid'))} <b>${pct(ti.mid)}</b></span><span>${esc(t('wt.tiers.high'))} <b>${pct(ti.high)}</b></span></div>`;
     const vendorTags = (b.vendors || []).map((v) => bwVendorTag(v.toLowerCase())).join('');
     return `
-    <li class="effort hud ${b.rank <= 3 ? 'is-top' : ''} ${isFav(b.id) ? 'is-fav' : ''}" data-id="${esc(b.id)}">
+    <li class="effort hud ${b.rank <= 3 && !b.unavailable ? 'is-top' : ''} ${b.unavailable ? 'is-unavail' : ''} ${isFav(b.id) ? 'is-fav' : ''}" data-id="${esc(b.id)}">
       <div class="e-rank">${String(b.rank).padStart(2, '0')}</div>
       <div class="e-main">
         <div class="e-top">
           ${avatar(b)}
           <div class="e-title">
-            <h3>${url ? `<a href="${esc(url)}">${esc(b.name)}</a>` : esc(b.name)} ${favBtn(b)} ${moveBadge(b)}</h3>
+            <h3>${url ? `<a href="${esc(url)}">${esc(b.name)}</a>` : esc(b.name)} ${favBtn(b)} ${b.unavailable && !b.repoBlocked ? `<span class="tag tag-blocked" title="${esc(t('wt.unavail.' + b.unavailable))}">${esc(t('wt.unavailBadge.' + b.unavailable))}</span>` : ''}${moveBadge(b)}</h3>
             ${b.repo ? `<p class="e-by">${esc(b.repo)}</p>` : ''}
           </div>
           <div class="e-score"><b>${pct(b.score)}</b><small>${esc(t('wt.conf.' + confClass(b.conf)))}</small>${spark(b.hist)}</div>
@@ -1465,7 +1528,8 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     let rows = [...all];
     if (wtView === 'fav') rows = rows.filter((b) => isFav(b.id));
     if (wtSort === 'commit') rows.sort((a, b) => (ms(b.commit?.date) || 0) - (ms(a.commit?.date) || 0));
-    $('#wt-race').innerHTML = rows.length ? rows.map(wtCard).join('') : `<li class="empty">${esc(t(wtView === 'fav' ? 'fav.none' : 'race.empty'))}</li>`;
+    const firstOut = wtSort === 'rank' ? rows.findIndex((b) => b.unavailable) : -1;
+    $('#wt-race').innerHTML = rows.length ? rows.map((b, i) => (i === firstOut ? `<li class="unavail-sep">${esc(t('wt.unavailSep'))}</li>` : '') + wtCard(b)).join('') : `<li class="empty">${esc(t(wtView === 'fav' ? 'fav.none' : 'race.empty'))}</li>`;
     $$('#wt-race .effort').forEach((li) => {
       const b = rows.find((x) => x.id === li.dataset.id);
       const prev = seen.get(b.id);
@@ -1474,6 +1538,65 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     });
     $$('#wt-race .bar-fill').forEach((el) => fill(el, +el.dataset.w));
   }
+
+  /* ---------- what's new, shown once after an update ---------- */
+  // Each version's news, written for the app (not copied from the English release notes).
+  const WHATS_NEW = {
+    '1.5.0': {
+      en: [
+        ['One-click updates', 'When a new version is out, the “Update” button at the top installs it directly: Watcher downloads it from GitHub, checks it against the SHA-256 published with the release, then restarts. Your settings and history are kept.'],
+        ['What’s new after each update', 'This window: after every update, Watcher sums up what changed.'],
+        ['Safer recommendations', 'Builds whose code can no longer be downloaded (DMCA takedown, deleted repository, no public code) are no longer recommended. In the Watcher ranking they move to the end, greyed out, with the reason.'],
+      ],
+      fr: [
+        ['Mise à jour en un clic', 'Quand une nouvelle version sort, le bouton « Mettre à jour » en haut l’installe directement : Watcher la télécharge depuis GitHub, la vérifie avec l’empreinte SHA-256 publiée avec la release, puis redémarre. Tes paramètres et ton historique sont gardés.'],
+        ['Les nouveautés après chaque mise à jour', 'Cette fenêtre : après chaque mise à jour, Watcher résume ce qui a changé.'],
+        ['Des recommandations plus sûres', 'Les builds dont le code ne peut plus être téléchargé (retrait DMCA, dépôt supprimé, pas de code public) ne sont plus recommandés. Dans le classement Watcher, ils passent à la fin, grisés, avec la raison.'],
+      ],
+    },
+  };
+  const vnum = (v) => String(v || '0').split('.').map((x) => parseInt(x, 10) || 0);
+  const vless = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
+  let wnShown = false;
+  function renderWhatsNew(d) {
+    const last = d.config?.last_version, cur = d.update?.current;
+    if (wnShown || !last || !cur || last === cur) return;
+    // Every version newer than the last one seen, up to this one, newest first.
+    const versions = Object.keys(WHATS_NEW).filter((v) => vless(last, v) && !vless(cur, v)).sort((a, b) => (vless(a, b) ? 1 : -1));
+    wnShown = true;
+    if (!versions.length) { post('seen-version'); return; }
+    $('#wn-title').textContent = t('wn.title', cur);
+    $('#wn-body').innerHTML = versions.map((v) => `${versions.length > 1 ? `<h3>${esc(t('wn.version', v))}</h3>` : ''}<ul>${(WHATS_NEW[v][lang] || WHATS_NEW[v].en).map(([h, txt]) => `<li><b>${esc(h)}</b>${esc(txt)}</li>`).join('')}</ul>`).join('');
+    $('#whatsnew').hidden = false;
+  }
+  $('#wn-ok').addEventListener('click', () => { $('#whatsnew').hidden = true; post('seen-version'); });
+
+  /* ---------- updates ---------- */
+  function renderUpdate(d) {
+    const u = d.update || {};
+    const btn = $('#update-btn');
+    btn.hidden = !u.available;
+    btn.disabled = u.state === 'downloading';
+    btn.textContent = u.state === 'downloading' ? t('upd.busy', u.latest) : t('upd.btn', u.latest);
+    const NL = String.fromCharCode(10);
+    btn.title = (u.highlights || []).length ? t('upd.tip', u.latest) + NL + '• ' + u.highlights.join(NL + '• ') : '';
+    const st = $('#update-status');
+    st.className = 'upd-status ' + (u.error ? 'err' : u.available ? 'ok' : '');
+    st.innerHTML = u.error
+      ? esc(msg(u.error)) + (u.page ? ` <a href="${esc(u.page)}">GitHub ↗</a>` : '')
+      : u.available
+        ? esc(t(u.installable ? 'upd.avail' : 'upd.manual', u.latest)) + (u.page ? ` <a href="${esc(u.page)}">GitHub ↗</a>` : '')
+        : u.checkedAt ? esc(t('upd.latest', u.current)) : '';
+  }
+  $('#update-btn').addEventListener('click', () => {
+    const u = data?.update || {};
+    if (!u.installable) { if (u.page) post('open:' + u.page); return; }
+    post('update-install');
+  });
+  $('#update-check').addEventListener('click', () => {
+    const st = $('#update-status'); st.className = 'upd-status'; st.textContent = t('upd.checking');
+    post('update-check');
+  });
 
   /* ---------- unavailable repositories ---------- */
   let uKind = '';

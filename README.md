@@ -38,6 +38,7 @@ It is a single 2.5 MB executable. There is nothing to install, no background ser
 - **PortWatch VI view** — every build being tested in PortWatch Lab, ranked by community score, with its progress bar, milestones (exe runs → playable), frame rate, render quality, VRAM use and crash rate.
 - **Filters by GPU brand and system** — in the PortWatch VI and BuildWatch views, show only builds that run on AMD or NVIDIA, Windows or Linux. PortWatch builds use the site's own "runs on" rule (5+ reports, at least half the best frame rate); a brand where a build runs badly is shown struck through.
 - **Taken-down repositories** — when GitHub blocks a build's repository (HTTP 451, usually a DMCA takedown) or it disappears, the card says so and the change log records it; Watcher then checks it only once a day.
+- **One-click updates** — Watcher checks GitHub for a new release at start and every 6 hours. The "Update" button at the top downloads it, checks it against the SHA-256 published with the release (nothing is installed if it doesn't match), replaces the executable and restarts. After each update, a short window sums up what's new.
 - **Unavailable repositories panel** — a button in the top bar (with a count) opens the list of every build whose code can't be reached: DMCA takedowns, removals for GitHub Terms of Service violations, deleted or private repositories, and builds that were never published. It combines what Watcher sees on GitHub (with a link to GitHub's DMCA notice when there is one), what PortWatch VI's tracker documents (including projects outside the race, with its own explanation) and BuildWatch's builds without a repository, and it updates at every check.
 - **BuildWatch view** — the site's builds ranked by its score, with status, GPU vendor, *verified* or *estimated* label, story / stability / graphics / FPS metrics and the pros and cons the site lists. Tabs for All, NVIDIA, AMD and the site's low-end ranking.
 - **Last commit per build** — date, hash and message of the latest commit on each build's GitHub repository, colour-coded by freshness. Sort the race by most recent commit in one click.
@@ -77,6 +78,8 @@ Every option lives in a side panel:
 
 > [!NOTE]
 > The executable is not code-signed, so Windows SmartScreen may show "Windows protected your PC" the first time. Click **More info**, then **Run anyway**.
+
+From version 1.5.0 on, Watcher updates itself: when a new release is out, click **Update** at the top of the window. Keep `Watcher.exe` in a folder you can write to (not `Program Files`) so it can replace itself; if it can't, it tells you and links to the release instead.
 
 To check that notifications reach you, open **Settings → Notifications → Send a test notification**. If notifications are turned off in Windows, Watcher shows a banner with a shortcut to the right settings page. If they are on and still nothing appears, check *Do not disturb* in the Windows notification settings.
 
@@ -119,6 +122,7 @@ Everything is editable from the **Settings** panel. Settings are stored in `%APP
 | `notify_pw` / `notify_bw` | `true` | Sites that send notifications |
 | `notify_wt` | `false` | Notify when a build moves in the Watcher ranking |
 | `view` | `wt` | View shown in the window: `wt` (Watcher), `pw` or `bw` |
+| `check_updates` | `true` | Look for a new Watcher release at start and every 6 hours |
 | `interval_min` | `15` | Minutes between checks of the site's data |
 | `github_enabled` | `true` | Read the last commit of each build's repository |
 | `github_interval_min` | `30` | Minutes between GitHub checks (minimum 5) |

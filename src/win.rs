@@ -19,17 +19,27 @@ fn wide(s: &str) -> Vec<u16> {
 /// Makes this the only running Watcher.
 /// Returns false when another instance already runs: it has been asked to show its window,
 /// and this process should exit. Otherwise `on_show` is called each time a later launch asks.
-pub fn single_instance(on_show: impl Fn() + Send + 'static) -> bool {
+pub fn single_instance(on_show: impl Fn() + Send + 'static, wait_for_previous: bool) -> bool {
     let name = wide(r"Local\PortWatchWatcher.Show");
-    // Auto-reset event: one SetEvent wakes the first instance once.
-    let handle = unsafe { CreateEventW(std::ptr::null(), 0, 0, name.as_ptr()) };
-    if handle.is_null() {
-        return true; // Cannot tell: let it run rather than refuse to start.
-    }
-    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-        unsafe { SetEvent(handle) };
-        return false;
-    }
+    // Right after an update the previous Watcher is still closing: give it a few seconds.
+    let mut tries = if wait_for_previous { 40 } else { 1 };
+    let handle = loop {
+        // Auto-reset event: one SetEvent wakes the first instance once.
+        let handle = unsafe { CreateEventW(std::ptr::null(), 0, 0, name.as_ptr()) };
+        if handle.is_null() {
+            return true; // Cannot tell: let it run rather than refuse to start.
+        }
+        if unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
+            break handle;
+        }
+        tries -= 1;
+        if tries == 0 {
+            unsafe { SetEvent(handle) };
+            return false;
+        }
+        unsafe { windows_sys::Win32::Foundation::CloseHandle(handle) };
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    };
     // The handle lives for the whole process; pass it to the thread as an integer.
     let raw = handle as usize;
     std::thread::spawn(move || loop {

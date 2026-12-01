@@ -26,6 +26,8 @@ const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 
 enum UserEvent {
     Data(String),
+    /// A verified update is ready at this path: swap the exe and restart.
+    ApplyUpdate(std::path::PathBuf),
     Eval(String),
     Show,
     Ipc(String),
@@ -96,7 +98,18 @@ fn main() {
         let log = watcher::data_dir().join("watcher.log");
         win::error_box(&i18n::t("box.crash.title"), &i18n::ta("box.crash.text", [info.to_string(), log.display().to_string()]));
     }));
+    // Was Watcher already used on this PC? (decides whether a "what's new" can be due)
+    let existing_install = watcher::data_dir().join("state.json").exists();
     let config = Arc::new(Mutex::new(Config::load()));
+    {
+        let mut c = config.lock().unwrap();
+        if c.last_version.is_empty() {
+            // Fresh install: nothing to announce. Existing install from before this setting: announce
+            // this version's news once.
+            c.last_version = if existing_install { "0".into() } else { env!("CARGO_PKG_VERSION").into() };
+            c.save();
+        }
+    }
     i18n::set_from_setting(&config.lock().unwrap().language);
     let _ = std::fs::write(watcher::data_dir().join("toast-icon.png"), MARK_PNG);
     register_app_id();
@@ -112,11 +125,26 @@ fn main() {
     // Already running? Bring that window up and quit.
     let show_signal: Arc<Mutex<Option<tao::event_loop::EventLoopProxy<UserEvent>>>> = Arc::new(Mutex::new(None));
     let sig = show_signal.clone();
+    // After an update: the previous exe was renamed Watcher.old.exe; wait for it to close, then remove it.
+    let after_update = std::env::args().any(|a| a == "--after-update");
+    if let Ok(exe) = std::env::current_exe() {
+        let old = exe.with_file_name("Watcher.old.exe");
+        if old.exists() {
+            std::thread::spawn(move || {
+                for _ in 0..40 {
+                    if std::fs::remove_file(&old).is_ok() {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(500));
+                }
+            });
+        }
+    }
     if !win::single_instance(move || {
         if let Some(p) = sig.lock().unwrap().as_ref() {
             let _ = p.send_event(UserEvent::Show);
         }
-    }) {
+    }, after_update) {
         return;
     }
     // Keep the "start with Windows" entry pointing at this exe, even if it was moved.
@@ -201,7 +229,13 @@ fn main() {
     let p = proxy.clone();
     let worker_cfg = config.clone();
     std::thread::spawn(move || {
-        watcher::run(worker_cfg, move |json| { let _ = p.send_event(UserEvent::Data(json)); }, rx);
+        let p2 = p.clone();
+        watcher::run(
+            worker_cfg,
+            move |json| { let _ = p.send_event(UserEvent::Data(json)); },
+            move |path| { let _ = p2.send_event(UserEvent::ApplyUpdate(path)); },
+            rx,
+        );
     });
 
     // Applies a new config: save, autostart, tray label, wake the worker.
@@ -257,6 +291,33 @@ fn main() {
                 last = json;
             }
             Event::UserEvent(UserEvent::Show) => show(&window),
+            // Swap Watcher.exe for the verified download, start it, and quit. A running exe can be
+            // renamed but not overwritten, so: Watcher.exe -> Watcher.old.exe, Watcher.new.exe -> Watcher.exe.
+            Event::UserEvent(UserEvent::ApplyUpdate(new)) => {
+                let swap = || -> std::io::Result<()> {
+                    let exe = std::env::current_exe()?;
+                    let old = exe.with_file_name("Watcher.old.exe");
+                    let _ = std::fs::remove_file(&old);
+                    std::fs::rename(&exe, &old)?;
+                    if let Err(e) = std::fs::rename(&new, &exe) {
+                        let _ = std::fs::rename(&old, &exe);
+                        return Err(e);
+                    }
+                    Command::new(&exe).arg("--after-update").spawn()?;
+                    Ok(())
+                };
+                match swap() {
+                    Ok(()) => {
+                        watcher::log_line("update: restarting");
+                        *control_flow = ControlFlow::Exit;
+                    }
+                    Err(e) => {
+                        watcher::log_line(&format!("update: swap failed: {e}"));
+                        let _ = std::fs::remove_file(&new);
+                        win::error_box("Watcher", &i18n::ta("upd.err.replace", [e.to_string()]));
+                    }
+                }
+            }
             Event::UserEvent(UserEvent::Eval(js)) => {
                 if let Some(w) = &webview {
                     let _ = w.evaluate_script(&js);
@@ -271,6 +332,13 @@ fn main() {
                         }
                     }
                     "refresh" => { let _ = tx.send(Cmd::Refresh); }
+                    "update-check" => { let _ = tx.send(Cmd::UpdateCheck); }
+                    "seen-version" => {
+                        let mut c = config.lock().unwrap().clone();
+                        c.last_version = env!("CARGO_PKG_VERSION").into();
+                        apply(c);
+                    }
+                    "update-install" => { let _ = tx.send(Cmd::UpdateInstall); }
                     "open" => open_url(arg),
                     "fav" if !arg.is_empty() => {
                         let mut c = config.lock().unwrap().clone();
