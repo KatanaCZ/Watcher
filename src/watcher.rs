@@ -38,6 +38,8 @@ pub enum Cmd {
     Refresh,
     /// Ask GitHub for the latest Watcher release now.
     UpdateCheck,
+    /// Hide an in-app release banner (by release URL, or "all").
+    DismissRelease(String),
     /// Download, verify and hand over the latest release (see `run`'s `restart`).
     UpdateInstall,
     /// The GitHub token was set or removed: forget the last GitHub error and check right away.
@@ -109,6 +111,8 @@ pub struct Config {
     pub check_updates: bool,
     /// Version whose "what's new" was last shown ("0": an install that predates this setting).
     pub last_version: String,
+    /// Builds' own releases: "fav" (favourites, shown on screen), "all" or "off".
+    pub notify_releases: String,
 }
 
 impl Default for Config {
@@ -147,6 +151,7 @@ impl Default for Config {
             view: "wt".into(),
             check_updates: true,
             last_version: String::new(),
+            notify_releases: "fav".into(),
         }
     }
 }
@@ -198,6 +203,9 @@ impl Config {
         }
         if self.view == "bw" && !self.bw_enabled {
             self.view = "pw".into();
+        }
+        if !["fav", "all", "off"].contains(&self.notify_releases.as_str()) {
+            self.notify_releases = "fav".into();
         }
         if !["auto", "en", "fr"].contains(&self.language.as_str()) {
             self.language = "auto".into();
@@ -330,6 +338,30 @@ struct Saved {
     /// PortWatch tracker entries that are taken down, gone or have no public code (from tracker.json).
     pw_gone: Vec<Value>,
     update: UpdateInfo,
+    /// lowercase repo -> latest release seen (from github.com/<repo>/releases.atom).
+    releases: HashMap<String, Release>,
+    /// Releases of favourite builds not dismissed yet: banners in the window.
+    release_alerts: Vec<ReleaseAlert>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+struct Release {
+    id: String,
+    title: String,
+    url: String,
+    date: String,
+    etag: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct ReleaseAlert {
+    name: String,
+    repo: String,
+    title: String,
+    url: String,
+    date: String,
+    t: u64,
 }
 
 /// The latest Watcher release on GitHub, and where an install stands.
@@ -785,6 +817,46 @@ pub fn toast(cfg: &Config, title: &str, lines: &[String]) -> Result<(), String> 
 /// "PortWatch VI · Le classement a bougé"
 fn src_title(site: &str, key: &str) -> String {
     format!("{site} · {}", i18n::t(key))
+}
+
+/// Called with a toast button's action (a release URL) when it is clicked.
+pub static ON_TOAST_ACTION: std::sync::OnceLock<Box<dyn Fn(String) + Send + Sync>> = std::sync::OnceLock::new();
+
+/// A release toast with a "See the release" button. `sticky`: stays on screen until dismissed.
+fn toast_release(cfg: &Config, name: &str, title: &str, url: &str, sticky: bool) {
+    use std::str::FromStr;
+    use tauri_winrt_notification::{Scenario, Sound, Toast};
+    if !cfg.notify {
+        return;
+    }
+    let head = if sticky { format!("★ {}", i18n::ta("toast.release", [name])) } else { i18n::ta("toast.release", [name]) };
+    let mut t = Toast::new(APP_ID)
+        .title(&head)
+        .text1(title)
+        .sound(if cfg.sound.is_empty() { None } else { Sound::from_str(&cfg.sound).ok() })
+        .add_button(&i18n::t("toast.release.open"), url)
+        .on_activated(|action| {
+            match action.filter(|a| a.starts_with("https://github.com/")) {
+                Some(u) => {
+                    if let Some(f) = ON_TOAST_ACTION.get() {
+                        f(u);
+                    }
+                }
+                None => {
+                    if let Some(f) = ON_TOAST_CLICK.get() {
+                        f();
+                    }
+                }
+            }
+            Ok(())
+        });
+    if sticky || cfg.persistent {
+        t = t.scenario(Scenario::Reminder);
+    }
+    match t.show() {
+        Ok(()) => log_line(&format!("toast ok: release {name}")),
+        Err(e) => log_line(&format!("toast error: release {name}: {e}")),
+    }
 }
 
 fn toast_changes(cfg: &Config, title: &str, changes: &[Change]) {
@@ -1808,6 +1880,7 @@ fn wt_payload(st: &Saved, cfg: &Config, t: u64) -> Value {
             o.insert("rank".into(), json!(i + 1));
             o.insert("hist".into(), hist_of(st, &id));
             mark_blocked(st, repo.as_deref(), o);
+            mark_release(st, repo.as_deref(), o);
             if let Some(m) = st.wt_moves.get(&id).filter(|m| t.saturating_sub(m.at) < MOVE_TTL) {
                 o.insert("move".into(), json!({ "prevRank": m.prev_rank, "prevScore": m.prev_score, "at": m.at }));
             }
@@ -1819,6 +1892,135 @@ fn wt_payload(st: &Saved, cfg: &Config, t: u64) -> Value {
         .collect();
     let recs = wt_recs(&ranked);
     json!({ "ranked": ranked, "recs": recs })
+}
+
+// ---------- builds' own releases ----------
+
+/// Repositories of every build followed: (lowercase repo, repo as written, build name, sites).
+fn followed_repos(st: &Saved, cfg: &Config) -> Vec<(String, String, String, Vec<&'static str>)> {
+    let mut out: Vec<(String, String, String, Vec<&'static str>)> = Vec::new();
+    let mut add = |repo: &str, name: String, site: &'static str| {
+        let key = repo.to_lowercase();
+        match out.iter_mut().find(|(k, ..)| *k == key) {
+            Some(e) => {
+                if !e.3.contains(&site) {
+                    e.3.push(site);
+                }
+            }
+            None => out.push((key, repo.to_string(), name, vec![site])),
+        }
+    };
+    if cfg.bw_enabled {
+        if let Some(d) = st.bw.data.as_ref() {
+            for v in bw_ranked(d) {
+                if let Some(r) = v["repo"].as_str() {
+                    add(r, v["name"].as_str().unwrap_or("?").to_string(), "bw");
+                }
+            }
+        }
+    }
+    if cfg.pw_enabled {
+        if let Some(c) = st.community.as_ref() {
+            let (r, w) = rank_builds(c);
+            for v in r.iter().chain(w.iter()) {
+                if let Some(repo) = repo_of(v) {
+                    add(&repo, name_of(v), "pw");
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Lowercase repositories of the builds starred in any view.
+fn favourite_repos(st: &Saved, cfg: &Config) -> Vec<String> {
+    let mut out = Vec::new();
+    for fav in &cfg.favorites {
+        let repo = if let Some(r) = fav.strip_prefix("wt:").or_else(|| fav.strip_prefix("bw:")) {
+            (!r.starts_with("n:")).then(|| r.to_lowercase())
+        } else {
+            st.community.as_ref().and_then(|c| c["builds"][fav.as_str()]["repo"].as_str().map(str::to_lowercase))
+        };
+        if let Some(r) = repo {
+            if !out.contains(&r) {
+                out.push(r);
+            }
+        }
+    }
+    out
+}
+
+fn xml_text(s: &str) -> String {
+    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+}
+
+/// The newest entry of a GitHub releases.atom feed.
+fn parse_release_feed(xml: &str) -> Option<Release> {
+    let entry = &xml[xml.find("<entry>")?..];
+    let entry = &entry[..entry.find("</entry>")?];
+    let between = |a: &str, b: &str| -> Option<String> {
+        let i = entry.find(a)? + a.len();
+        let j = entry[i..].find(b)? + i;
+        Some(entry[i..j].trim().to_string())
+    };
+    let url = between("<link rel=\"alternate\" type=\"text/html\" href=\"", "\"").filter(|u| u.starts_with("https://github.com/"))?;
+    Some(Release {
+        id: between("<id>", "</id>")?,
+        title: xml_text(&between("<title>", "</title>").unwrap_or_default()),
+        url,
+        date: between("<updated>", "</updated>").unwrap_or_default(),
+        etag: None,
+    })
+}
+
+/// Looks for new releases of every followed repository (public feed, outside the API's hourly limit).
+fn check_releases(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
+    let favs = favourite_repos(st, cfg);
+    for (key, repo, name, _sites) in followed_repos(st, cfg) {
+        if st.gh_blocked.contains_key(&key) {
+            continue;
+        }
+        let etag = st.releases.get(&key).and_then(|r| r.etag.clone());
+        let url = format!("https://github.com/{repo}/releases.atom");
+        let (body, etag) = match get(agent, &url, etag.as_deref(), None) {
+            Ok(Some(x)) => x,
+            Ok(None) => continue,
+            Err(e) => {
+                log_line(&format!("releases {repo}: {e}"));
+                continue;
+            }
+        };
+        let Some(mut rel) = parse_release_feed(&body) else {
+            // No release yet: remember the feed so an unchanged answer stays cheap.
+            st.releases.entry(key).or_default().etag = etag;
+            continue;
+        };
+        rel.etag = etag;
+        // Never seen: remember silently. Seen (even with no release yet): a different id is news.
+        let is_new = st.releases.get(&key).is_some_and(|p| p.id != rel.id);
+        if is_new {
+            st.log_src("", "release", None, Msg::new("release", [name.clone(), rel.title.clone()]));
+            let fav = favs.contains(&key);
+            match cfg.notify_releases.as_str() {
+                "fav" | "all" if fav => {
+                    toast_release(cfg, &name, &rel.title, &rel.url, true);
+                    st.release_alerts.retain(|a| a.url != rel.url);
+                    st.release_alerts.insert(0, ReleaseAlert { name: name.clone(), repo: repo.clone(), title: rel.title.clone(), url: rel.url.clone(), date: rel.date.clone(), t: now() });
+                    st.release_alerts.truncate(10);
+                }
+                "all" => toast_release(cfg, &name, &rel.title, &rel.url, false),
+                _ => {}
+            }
+        }
+        st.releases.insert(key, rel);
+    }
+}
+
+/// Adds `release` (latest release of the build's repository) to a card.
+fn mark_release(st: &Saved, repo: Option<&str>, o: &mut Map<String, Value>) {
+    if let Some(r) = repo.and_then(|r| st.releases.get(&r.to_lowercase())).filter(|r| !r.id.is_empty()) {
+        o.insert("release".into(), json!({ "title": r.title, "url": r.url, "date": r.date }));
+    }
 }
 
 // ---------- payload for the UI ----------
@@ -1839,6 +2041,7 @@ fn payload(cfg: &Config, st: &Saved, busy: bool) -> String {
         o.insert("hist".into(), hist_of(st, &format!("pw:{id}")));
         let repo = o.get("repo").and_then(Value::as_str).filter(|r| valid_repo(r)).map(str::to_lowercase);
         mark_blocked(st, repo.as_deref(), o);
+        mark_release(st, repo.as_deref(), o);
         if let Some(repo) = repo {
             if let Some(c) = st.commits.get(&repo) {
                 o.insert("commit".into(), json!({ "date": c.date, "sha": c.sha, "message": c.message, "url": c.url, "src": "github" }));
@@ -1878,6 +2081,7 @@ fn payload(cfg: &Config, st: &Saved, busy: bool) -> String {
     out.insert("bw".into(), bw_payload(st, t));
     out.insert("wt".into(), wt_payload(st, cfg, t));
     out.insert("unavailable".into(), unavailable(st));
+    out.insert("releaseAlerts".into(), json!(st.release_alerts));
     out.insert(
         "update".into(),
         json!({
@@ -1915,6 +2119,7 @@ fn bw_payload(st: &Saved, t: u64) -> Value {
             o.insert("rank".into(), json!(i + 1));
             o.insert("hist".into(), hist_of(st, &id));
             mark_blocked(st, repo.as_deref(), o);
+            mark_release(st, repo.as_deref(), o);
             if let Some(m) = st.bw.moves.get(&id).filter(|m| t.saturating_sub(m.at) < MOVE_TTL) {
                 o.insert("move".into(), json!({ "prevRank": m.prev_rank, "prevScore": m.prev_score, "at": m.at }));
             }
@@ -2026,6 +2231,9 @@ pub fn run(cfg: SharedConfig, send: impl Fn(String), restart: impl Fn(PathBuf), 
                 send(payload(&c, &st, true));
                 check_github(&agent, &c, &mut st);
             }
+            if c.github_enabled && c.notify_releases != "off" {
+                check_releases(&agent, &c, &mut st);
+            }
             if c.check_updates && now().saturating_sub(st.update.checked_at) >= UPDATE_EVERY {
                 check_update(&agent, &c, &mut st);
             }
@@ -2046,6 +2254,14 @@ pub fn run(cfg: SharedConfig, send: impl Fn(String), restart: impl Fn(PathBuf), 
                 send(payload(&c, &st, true));
             }
             Ok(Cmd::ConfigChanged) => {}
+            Ok(Cmd::DismissRelease(url)) => {
+                if url == "all" {
+                    st.release_alerts.clear();
+                } else {
+                    st.release_alerts.retain(|a| a.url != url);
+                }
+                st.save();
+            }
             Ok(Cmd::UpdateCheck) => {
                 check_update(&agent, &c, &mut st);
                 st.update.error = None;

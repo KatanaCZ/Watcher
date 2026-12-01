@@ -340,6 +340,23 @@ body.compact .meas, body.compact .tiers { display: none; }
 .wn-box li b { display: block; color: var(--ink); font-size: 14.5px; margin-bottom: 2px; }
 .wn-box .btn-row { justify-content: flex-end; margin-top: 18px; }
 
+/* Release banners (favourite builds) and release tags on cards */
+#rel-alerts { display: grid; gap: 10px; margin-top: 14px; }
+.rel-alert { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 16px; border: 1px solid rgba(255, 200, 90, .55); border-radius: 6px;
+  background: linear-gradient(90deg, rgba(255, 200, 90, .14), rgba(255, 200, 90, .04)); box-shadow: 0 0 18px rgba(255, 200, 90, .18); animation: relIn .5s ease-out; }
+@keyframes relIn { from { transform: translateY(-6px); opacity: 0; } }
+.rel-alert .star { font-size: 22px; color: var(--gold); text-shadow: 0 0 12px rgba(255, 200, 90, .8); }
+.rel-alert .rel-txt { flex: 1; min-width: 240px; }
+.rel-alert .rel-txt b { display: block; font-family: var(--display); font-size: 16px; color: var(--ink); }
+.rel-alert .rel-txt span { font-size: 13px; color: var(--ink-2); }
+.rel-alert .rel-txt time { font: 12px var(--mono); color: var(--faint); margin-left: 6px; }
+.rel-alert .btn { padding: 7px 13px; }
+.rel-alert .btn.go { border-color: var(--gold); color: var(--gold); background: rgba(255, 200, 90, .1); }
+.rel-all { justify-self: end; background: none; border: 0; color: var(--muted); font-size: 12.5px; text-decoration: underline; }
+.tag.tag-rel { border-color: rgba(255, 200, 90, .45); background: rgba(255, 200, 90, .08); color: var(--gold); text-decoration: none !important; }
+.tag.tag-rel.fresh { box-shadow: 0 0 10px rgba(255, 200, 90, .35); font-weight: 700; }
+.k-release { color: var(--gold); }
+
 /* Update button */
 .btn.upd { border-color: rgba(43, 255, 176, .55); background: rgba(43, 255, 176, .1); color: var(--green); padding: 9px 13px; font-family: var(--mono); position: relative; }
 .btn.upd::after { content: ""; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); animation: pulse 2s infinite; }
@@ -464,6 +481,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       </div>
     </div>
   </section>
+  <div id="rel-alerts"></div>
   <div id="alerts"></div>
   <div id="view-wt" hidden>
   <section class="hero">
@@ -719,6 +737,8 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nPw"></span><small data-i18n="s.nSitesHelp"></small></div><label class="switch"><input type="checkbox" id="notify_pw"><i></i></label></div>
       <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nBw"></span></div><label class="switch"><input type="checkbox" id="notify_bw"><i></i></label></div>
       <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nWt"></span><small data-i18n="s.nWtHelp"></small></div><label class="switch"><input type="checkbox" id="notify_wt"><i></i></label></div>
+      <div class="row sub-row" data-dep="notify"><div><label for="notify_releases" data-i18n="s.nRel"></label><small data-i18n="s.nRelHelp"></small></div>
+        <select id="notify_releases"><option value="fav" data-i18n="s.nRelFav"></option><option value="all" data-i18n="s.nRelAll"></option><option value="off" data-i18n="s.nRelOff"></option></select></div>
       <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nRank"></span></div><label class="switch"><input type="checkbox" id="notify_rank"><i></i></label></div>
       <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nScore"></span></div><label class="switch"><input type="checkbox" id="notify_score"><i></i></label></div>
       <div class="row sub-row" data-dep="notify"><div><label for="score_threshold" data-i18n="s.threshold"></label><small data-i18n="s.thresholdHelp"></small></div><input class="num" type="number" min="0" max="100" step="0.1" id="score_threshold"><span class="unit">pts</span></div>
@@ -798,6 +818,11 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'upd.latest': 'Watcher {0} is up to date.', 'upd.avail': 'Version {0} is available.', 'upd.checking': 'Checking…',
       'upd.manual': 'Version {0} is available, but it can’t be installed from here: open the release page.',
       's.updAuto': 'Check for updates', 's.updAutoHelp': 'At start and every 6 hours, on GitHub. A notification tells you once per new version.', 's.updCheck': 'Check now',
+      'rel.new': 'New release of {0}', 'rel.open': 'See the release ↗', 'rel.dismiss': 'Dismiss', 'rel.dismissAll': 'Dismiss all',
+      'rel.tag': 'Release {0}', 'rel.tagTip': 'Latest release: {0} ({1}). Open its page.', 'kind.release': 'Release',
+      's.nRel': 'New releases of builds', 's.nRelHelp': 'A build publishing a new version on GitHub. For favourites, the notification stays on screen and a banner shows in Watcher.',
+      's.nRelFav': 'Favourites only (on screen)', 's.nRelAll': 'All builds', 's.nRelOff': 'Off',
+      'm.release': '{0}: new release “{1}”',
       'gh.open': 'Open {0} on GitHub',
       'wt.unavailSep': 'Code no longer available: not recommended',
       'wt.unavailBadge.dmca': 'DMCA', 'wt.unavailBadge.removed': 'Removed', 'wt.unavailBadge.private': 'No public code',
@@ -940,6 +965,11 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'upd.latest': 'Watcher {0} est à jour.', 'upd.avail': 'La version {0} est disponible.', 'upd.checking': 'Vérification…',
       'upd.manual': 'La version {0} est disponible, mais ne peut pas être installée d’ici : ouvre la page de la release.',
       's.updAuto': 'Rechercher les mises à jour', 's.updAutoHelp': 'Au lancement et toutes les 6 heures, sur GitHub. Une notification te prévient une fois par nouvelle version.', 's.updCheck': 'Vérifier maintenant',
+      'rel.new': 'Nouvelle release de {0}', 'rel.open': 'Voir la release ↗', 'rel.dismiss': 'Ignorer', 'rel.dismissAll': 'Tout ignorer',
+      'rel.tag': 'Release {0}', 'rel.tagTip': 'Dernière release : {0} ({1}). Ouvrir sa page.', 'kind.release': 'Release',
+      's.nRel': 'Nouvelles releases des builds', 's.nRelHelp': 'Un build qui publie une nouvelle version sur GitHub. Pour tes favoris, la notification reste à l’écran et un bandeau s’affiche dans Watcher.',
+      's.nRelFav': 'Favoris seulement (à l’écran)', 's.nRelAll': 'Tous les builds', 's.nRelOff': 'Désactivées',
+      'm.release': '{0} : nouvelle release « {1} »',
       'gh.open': 'Ouvrir {0} sur GitHub',
       'wt.unavailSep': 'Code plus disponible : non recommandés',
       'wt.unavailBadge.dmca': 'DMCA', 'wt.unavailBadge.removed': 'Supprimé', 'wt.unavailBadge.private': 'Sans code public',
@@ -1226,6 +1256,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     const url = ghUrl(b);
     const g = b.gta || {};
     const tags = [
+      relTag(b),
       b.rt && `<span class="tag tag-rt">RT ${b.rt === 'on' ? 'ON' : 'OFF'}</span>`,
       runsOnTags(b),
       `<span class="tag">${esc(t('tag.testers', fmt(b.testers || 0)))}</span>`,
@@ -1378,6 +1409,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     renderUnavail(d);
     renderUpdate(d);
     renderWhatsNew(d);
+    renderReleaseAlerts(d);
     // Change log: this site's events plus shared ones (commits); the Watcher view shows everything.
     const events = d.events.filter((e) => src === 'wt' || !e.src || e.src === src);
     $('#log').innerHTML = events.length
@@ -1417,7 +1449,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
           </div>
           <div class="e-score"><b>${pct(score)}<span>%</span></b><small>${esc(bwStatus(p.status))}</small>${showMove ? spark(p.hist) : ''}</div>
         </div>
-        <div class="tags">${bwStatusTag(p.status)}${bwVendorTag(p.vendor)}${p.os ? `<span class="tag tag-os" title="${esc(t('tag.osBw', p.os === 'linux' ? 'Linux' : 'Windows'))}">${p.os === 'linux' ? 'Linux' : 'Windows'}</span>` : ''}${bwVerTag(p)}${p.lowEnd ? `<span class="tag tag-low">${esc(t('bw.lowEnd', p.lowEnd.place))}</span>` : ''}</div>
+        <div class="tags">${relTag(p)}${bwStatusTag(p.status)}${bwVendorTag(p.vendor)}${p.os ? `<span class="tag tag-os" title="${esc(t('tag.osBw', p.os === 'linux' ? 'Linux' : 'Windows'))}">${p.os === 'linux' ? 'Linux' : 'Windows'}</span>` : ''}${bwVerTag(p)}${p.lowEnd ? `<span class="tag tag-low">${esc(t('bw.lowEnd', p.lowEnd.place))}</span>` : ''}</div>
         <div class="bar"><div class="bar-track"><div class="bar-fill" data-w="${score}"></div></div></div>
         <div class="metrics">${metric('story', m.story)}${metric('stability', m.stability)}${metric('graphics', m.graphics)}${metric('fps', m.fps)}</div>
         ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ''}
@@ -1498,7 +1530,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
           </div>
           <div class="e-score"><b>${pct(b.score)}</b><small>${esc(t('wt.conf.' + confClass(b.conf)))}</small>${spark(b.hist)}</div>
         </div>
-        <div class="tags">${srcTags(b)}${vendorTags}${confTag(b.conf)}${b.vram != null ? `<span class="tag">${esc(t('tag.vram', pct(b.vram)))}</span>` : ''}</div>
+        <div class="tags">${relTag(b)}${srcTags(b)}${vendorTags}${confTag(b.conf)}${b.vram != null ? `<span class="tag">${esc(t('tag.vram', pct(b.vram)))}</span>` : ''}</div>
         <div class="bar"><div class="bar-track"><div class="bar-fill" data-w="${b.score}"></div></div></div>
         <div class="meas">${meas}</div>
         ${tiers}
@@ -1555,6 +1587,18 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   /* ---------- what's new, shown once after an update ---------- */
   // Each version's news, written for the app (not copied from the English release notes).
   const WHATS_NEW = {
+    '1.6.0': {
+      en: [
+        ['New releases of your favourites', 'When a build you starred publishes a new version on GitHub, Watcher tells you clearly: a notification that stays on screen with a “See the release” button, and a banner at the top of the window until you dismiss it.'],
+        ['Releases on every card', 'Each build shows its latest release, with a link to its page. Other builds’ releases can be notified too, or not at all (Settings → Notifications).'],
+        ['Simpler window name', 'The window and the tray icon are now just called “Watcher”.'],
+      ],
+      fr: [
+        ['Les nouvelles releases de tes favoris', 'Quand un build que tu as mis en favori publie une nouvelle version sur GitHub, Watcher te prévient clairement : une notification qui reste à l’écran avec un bouton « Voir la release », et un bandeau en haut de la fenêtre jusqu’à ce que tu l’ignores.'],
+        ['Les releases sur chaque carte', 'Chaque build affiche sa dernière release, avec un lien vers sa page. Les releases des autres builds peuvent aussi être notifiées, ou pas du tout (Paramètres → Notifications).'],
+        ['Nom de fenêtre simplifié', 'La fenêtre et l’icône de la zone de notification s’appellent maintenant simplement « Watcher ».'],
+      ],
+    },
     '1.5.1': {
       en: [['Cleaner top bar', 'The update button is now a compact green badge with the version number, and the top bar stays on one line at every window size, in English as in French.']],
       fr: [['Barre du haut plus lisible', 'Le bouton de mise à jour devient une pastille verte compacte avec le numéro de version, et la barre du haut reste sur une seule ligne quelle que soit la taille de la fenêtre, en français comme en anglais.']],
@@ -1587,6 +1631,24 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     $('#whatsnew').hidden = false;
   }
   $('#wn-ok').addEventListener('click', () => { $('#whatsnew').hidden = true; post('seen-version'); });
+
+  /* ---------- builds' releases ---------- */
+  const relTag = (b) => {
+    const r = b.release;
+    if (!r) return '';
+    const fresh = Date.now() - ms(r.date) < 48 * 3.6e6;
+    const short = r.title.length > 32 ? r.title.slice(0, 31) + '…' : r.title;
+    return `<a class="tag tag-rel${fresh ? ' fresh' : ''}" href="${esc(r.url)}" title="${esc(t('rel.tagTip', r.title, ago(r.date)))}">${esc(t('rel.tag', short))} · ${esc(ago(r.date))}</a>`;
+  };
+  function renderReleaseAlerts(d) {
+    const list = d.releaseAlerts || [];
+    $('#rel-alerts').innerHTML = list.map((a) => `<div class="rel-alert">
+        <span class="star">★</span>
+        <div class="rel-txt"><b>${esc(t('rel.new', a.name))}</b><span>${esc(a.title)}</span><time>${esc(ago(a.date || a.t))}</time></div>
+        <a class="btn go" href="${esc(a.url)}">${esc(t('rel.open'))}</a>
+        <button class="btn" type="button" data-act="dismiss-release:${esc(a.url)}">${esc(t('rel.dismiss'))}</button>
+      </div>`).join('') + (list.length > 1 ? `<button class="rel-all" type="button" data-act="dismiss-release:all">${esc(t('rel.dismissAll'))}</button>` : '');
+  }
 
   /* ---------- updates ---------- */
   function renderUpdate(d) {

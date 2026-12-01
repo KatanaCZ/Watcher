@@ -155,7 +155,7 @@ fn main() {
 
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let window = WindowBuilder::new()
-        .with_title("Watcher · PortWatch VI")
+        .with_title("Watcher")
         .with_inner_size(LogicalSize::new(1100.0, 900.0))
         .with_min_inner_size(LogicalSize::new(560.0, 420.0))
         .with_window_icon(Icon::from_rgba(ICON_RGBA.to_vec(), 32, 32).ok())
@@ -205,7 +205,7 @@ fn main() {
     let quit_item = MenuItem::new(i18n::t("tray.quit"), true, None);
     let _ = menu.append_items(&[&open_item, &check_item, &mute_item, &PredefinedMenuItem::separator(), &quit_item]);
     let _tray = TrayIconBuilder::new()
-        .with_tooltip("Watcher · PortWatch VI")
+        .with_tooltip("Watcher")
         .with_icon(tray_icon::Icon::from_rgba(ICON_RGBA.to_vec(), 32, 32).expect("icon"))
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)
@@ -222,6 +222,8 @@ fn main() {
 
     // Clicking a toast brings the window back.
     let p = proxy.clone();
+    // A release toast's "See the release" button opens the release page.
+    let _ = watcher::ON_TOAST_ACTION.set(Box::new(|url: String| open_url(&url)));
     let _ = watcher::ON_TOAST_CLICK.set(Box::new(move || { let _ = p.send_event(UserEvent::Show); }));
 
     // Worker thread.
@@ -333,6 +335,7 @@ fn main() {
                     }
                     "refresh" => { let _ = tx.send(Cmd::Refresh); }
                     "update-check" => { let _ = tx.send(Cmd::UpdateCheck); }
+                    "dismiss-release" if !arg.is_empty() => { let _ = tx.send(Cmd::DismissRelease(arg.to_string())); }
                     "seen-version" => {
                         let mut c = config.lock().unwrap().clone();
                         c.last_version = env!("CARGO_PKG_VERSION").into();

@@ -106,6 +106,9 @@ fn template(lang: Lang, key: &str) -> Option<&'static str> {
         "upd.err.download" => ("Download failed: {0}", "Échec du téléchargement : {0}"),
         "upd.err.write" => ("Can't write next to Watcher.exe ({0}): download it from GitHub instead.", "Impossible d'écrire à côté de Watcher.exe ({0}) : télécharge-la depuis GitHub."),
         "upd.err.replace" => ("Can't replace Watcher.exe ({0}): download it from GitHub instead.", "Impossible de remplacer Watcher.exe ({0}) : télécharge-la depuis GitHub."),
+        "release" => ("{0}: new release “{1}”", "{0} : nouvelle release « {1} »"),
+        "toast.release" => ("New release · {0}", "Nouvelle release · {0}"),
+        "toast.release.open" => ("See the release", "Voir la release"),
         "mass" => ("Massive ranking change: notifications held for this update", "Changement massif du classement : notifications suspendues pour cette mise à jour"),
         // errors
         "err.notfound" => ("{0} can no longer be found on the site (HTTP {1}).", "{0} est introuvable sur le site (HTTP {1})."),
