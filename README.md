@@ -191,7 +191,7 @@ The first 30 points stand for reaching Playable, as on PortWatch; within the oth
 
 Recommendations reuse the same measures for three kinds of PC:
 
-- **Low-end** (8 GB VRAM, 16 GB RAM): BuildWatch's low-end score when there is one, blended with the Watcher score; otherwise the score is marked down above 8 GB of VRAM. Builds never tested on such a PC are not recommended.
+- **Low-end** (8 GB VRAM, 16 GB RAM): BuildWatch's low-end score when there is one, blended with the Watcher score; otherwise the score is marked down above 8 GB of VRAM. Builds never tested on such a PC are not recommended; when a brand has none, Watcher lists the least demanding builds measured for it instead, greyed out and with their video memory, so it is clear they are not recommendations.
 - **Mid-range** (12 GB VRAM, 32 GB RAM, PortWatch's reference PC): the Watcher score, marked down above 12 GB of VRAM and 32 GB of RAM.
 - **High-end** (16 GB VRAM or more): graphics weigh 35% instead of 25%, and memory is no limit.
 

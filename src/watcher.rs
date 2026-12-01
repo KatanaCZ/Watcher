@@ -1354,6 +1354,18 @@ fn wt_recs(ranked: &[Value]) -> Value {
                 .collect();
             list.sort_by(|a, b| f(&b["tiers"][tier]).unwrap_or(0.0).total_cmp(&f(&a["tiers"][tier]).unwrap_or(0.0)));
             let top: Vec<Value> = list.iter().take(3).map(|v| json!({ "id": v["id"], "name": v["name"], "repo": v["repo"], "score": v["tiers"][tier], "conf": v["conf"] })).collect();
+            // Low-end with nothing tested for this brand: the least demanding builds measured, shown apart
+            // (never as recommendations) so the user sees how far they are from an 8 GB card.
+            if tier == "low" && top.is_empty() {
+                let mut near: Vec<&Value> = ranked
+                    .iter()
+                    .filter(|v| v["vendors"].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(vendor))))
+                    .filter(|v| f(&v["vram"]).is_some())
+                    .collect();
+                near.sort_by(|a, b| f(&a["vram"]).unwrap_or(99.0).total_cmp(&f(&b["vram"]).unwrap_or(99.0)));
+                let near: Vec<Value> = near.iter().take(3).map(|v| json!({ "id": v["id"], "name": v["name"], "repo": v["repo"], "vram": v["vram"] })).collect();
+                by_vendor.insert(format!("{vendor}_near"), json!(near));
+            }
             by_vendor.insert(vendor.into(), json!(top));
         }
         out.insert(tier.into(), Value::Object(by_vendor));
