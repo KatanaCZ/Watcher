@@ -36,6 +36,8 @@ const MOVE_TTL: u64 = 24 * 3600;
 
 pub enum Cmd {
     Refresh,
+    /// The GitHub token was set or removed: forget the last GitHub error and check right away.
+    GithubNow,
     ConfigChanged,
     ResetHistory,
 }
@@ -353,7 +355,14 @@ impl Saved {
 // ---------- HTTP ----------
 
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(30))).build().into()
+    ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(30)))
+        // A renamed GitHub repository answers with a redirect to the same API host. By default the token
+        // would be dropped on the way, and the anonymous request then hits the 60/h limit. Keep it, but only
+        // when the redirect stays on the same host, so it is never sent anywhere else.
+        .redirect_auth_headers(ureq::config::RedirectAuthHeaders::SameHost)
+        .build()
+        .into()
 }
 
 /// GET with If-None-Match. Ok(None) on 304.
@@ -1097,6 +1106,7 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
                 st.commits.insert(key, commit);
             }
             Err(e) => {
+                log_line(&format!("github {repo}: {e} (token: {})", cfg.github_token.is_some()));
                 // 403/429 = rate limit: stop for this round.
                 if e.contains("403") || e.contains("429") {
                     st.github_msg = Some(Msg::plain("gh.ratelimit"));
@@ -1603,6 +1613,11 @@ pub fn run(cfg: SharedConfig, send: impl Fn(String), rx: Receiver<Cmd>) {
     }
     let agent = agent();
     let snapshot = || cfg.lock().map(|c| c.clone()).unwrap_or_default();
+    // A rate-limit message from before a token was added: check GitHub again right away, with the token.
+    if snapshot().github_token.is_some() && st.github_msg.as_ref().is_some_and(|m| m.code == "gh.ratelimit") {
+        st.github_msg = None;
+        st.github_at = 0;
+    }
     send(payload(&snapshot(), &st, true));
     let mut fetch = true;
     let mut forced = false;
@@ -1690,6 +1705,12 @@ pub fn run(cfg: SharedConfig, send: impl Fn(String), rx: Receiver<Cmd>) {
                 send(payload(&c, &st, true));
             }
             Ok(Cmd::ConfigChanged) => {}
+            Ok(Cmd::GithubNow) => {
+                st.github_msg = None;
+                st.github_at = 0;
+                fetch = true;
+                send(payload(&c, &st, true));
+            }
             Ok(Cmd::ResetHistory) => {
                 st.events.clear();
                 st.moves.clear();

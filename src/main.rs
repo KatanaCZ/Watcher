@@ -216,13 +216,14 @@ fn main() {
             check_item.set_text(i18n::t("tray.check"));
             quit_item.set_text(i18n::t("tray.quit"));
             let autostart_changed = config.lock().unwrap().autostart != new.autostart;
+            let token_changed = config.lock().unwrap().github_token != new.github_token;
             new.save();
             if autostart_changed {
                 set_autostart(new.autostart);
             }
             mute_item.set_text(i18n::t(if new.notify { "tray.mute" } else { "tray.unmute" }));
             *config.lock().unwrap() = new;
-            let _ = tx.send(Cmd::ConfigChanged);
+            let _ = tx.send(if token_changed { Cmd::GithubNow } else { Cmd::ConfigChanged });
         }
     };
 
