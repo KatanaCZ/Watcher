@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watcher</title>
+<style>
+:root {
+  --bg: #04070c; --bg-2: #070c14; --panel: rgba(9, 16, 26, .86); --panel-2: rgba(13, 23, 36, .9);
+  --ink: #e9fbff; --ink-2: #b9d3dd; --muted: #7c95a4; --faint: #4d6575;
+  --line: rgba(0, 240, 255, .14); --line-2: rgba(0, 240, 255, .28);
+  --cyan: #00f0ff; --cyan-2: #3fe0f5; --magenta: #ff2ee6; --violet: #9b4dff;
+  --green: #2bffb0; --gold: #ffc85a; --red: #ff4d6d;
+  --grad: linear-gradient(90deg, #00f0ff 0%, #3fd0ff 38%, #9b4dff 72%, #ff2ee6 100%);
+  --grad-v: linear-gradient(180deg, #8ffcff, #00e5f5 55%, #00a9c4);
+  --glow-c: 0 0 18px rgba(0, 240, 255, .45);
+  --glow-m: 0 0 18px rgba(255, 46, 230, .45);
+  --text-glow: 0 0 14px rgba(0, 240, 255, .55);
+  --display: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --pad: 22px;
+  color-scheme: dark;
+}
+body.no-glow { --glow-c: 0 0 0 transparent; --glow-m: 0 0 0 transparent; --text-glow: none; }
+body.no-anim *, body.no-anim *::before, body.no-anim *::after { animation: none !important; transition: none !important; }
+body.compact { --pad: 14px; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background:
+    radial-gradient(900px 520px at -8% -10%, rgba(155, 77, 255, .22), transparent 60%),
+    radial-gradient(800px 500px at 108% 108%, rgba(0, 240, 255, .14), transparent 60%),
+    linear-gradient(rgba(0, 240, 255, .035) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(0, 240, 255, .035) 1px, transparent 1px) 0 0 / 44px 44px,
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--ink); font: 14.5px/1.5 var(--body); -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+a:hover { color: var(--cyan); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+::selection { background: rgba(0, 240, 255, .3); }
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, .18); border-radius: 10px; border: 2px solid var(--bg); }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 26px; }
+.spacer { flex: 1; }
+.slashes { color: var(--magenta); letter-spacing: -.12em; font-weight: 800; text-shadow: var(--glow-m); }
+
+/* HUD frame: cut corners + cyan corner brackets */
+.hud { position: relative; background: var(--panel); border: 1px solid var(--line);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }
+.hud::before, .hud::after { content: ""; position: absolute; width: 18px; height: 18px; pointer-events: none; }
+.hud::before { top: 6px; right: 6px; border-top: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+.hud::after { bottom: 6px; left: 6px; border-bottom: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+
+/* nav */
+.nav { position: sticky; top: 0; z-index: 20; background: rgba(4, 7, 12, .78); backdrop-filter: blur(14px) saturate(160%); border-bottom: 1px solid var(--line); }
+.nav::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--cyan) 30%, var(--magenta) 70%, transparent); opacity: .55; }
+.nav-inner { display: flex; align-items: center; gap: 14px; height: 64px; }
+/* Wordmark: big neon WATCHER, no logo */
+.wordmark { font-family: var(--display); font-weight: 700; font-size: 32px; line-height: 1; letter-spacing: .2em; padding-left: .04em;
+  background: linear-gradient(180deg, #ffffff 0%, #c9fbff 45%, #00e5f5 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 10px rgba(0, 240, 255, .55)); position: relative; padding-bottom: 6px; user-select: none; }
+.wordmark::after { content: ""; position: absolute; left: 0; right: .2em; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--cyan), var(--magenta)); box-shadow: var(--glow-c); }
+body.no-glow .wordmark { filter: none; }
+.status { font-size: 12.5px; color: var(--muted); text-align: right; line-height: 1.35; font-family: var(--mono); }
+.status b { color: var(--cyan); font-weight: 600; }
+.live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); margin-right: 6px; vertical-align: 1px; animation: pulse 2s infinite; }
+.live.bad { background: var(--red); box-shadow: 0 0 10px var(--red); }
+.busy .live { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+@keyframes pulse { 50% { opacity: .35; } }
+.btn { border: 1px solid var(--line-2); background: rgba(0, 240, 255, .06); color: var(--ink); padding: 9px 16px; font-weight: 600; font-size: 13.5px; display: inline-flex; align-items: center; gap: 8px; border-radius: 6px; transition: background .2s, box-shadow .2s, border-color .2s; }
+.btn:hover { background: rgba(0, 240, 255, .14); border-color: var(--cyan); box-shadow: var(--glow-c); }
+.btn.primary { background: linear-gradient(90deg, rgba(0, 240, 255, .2), rgba(155, 77, 255, .2)); border-color: var(--cyan); }
+.btn.danger { border-color: rgba(255, 77, 109, .4); background: rgba(255, 77, 109, .08); }
+.btn.danger:hover { border-color: var(--red); box-shadow: 0 0 16px rgba(255, 77, 109, .4); }
+.btn[disabled] { opacity: .5; pointer-events: none; }
+.btn svg, .icon-btn svg { width: 16px; height: 16px; flex: none; }
+.busy #refresh svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.icon-btn { border: 1px solid var(--line-2); background: rgba(0, 240, 255, .06); width: 38px; height: 38px; display: grid; place-items: center; border-radius: 6px; }
+.icon-btn:hover { border-color: var(--cyan); box-shadow: var(--glow-c); color: var(--cyan); }
+
+/* hero */
+.hero { display: grid; grid-template-columns: 300px 1fr; gap: 26px; padding: 34px 0 6px; align-items: stretch; }
+.logo-frame { padding: 10px; display: grid; place-items: center; }
+.logo-frame img { width: 100%; display: block; aspect-ratio: 1; object-fit: cover; }
+.leader { padding: 26px 30px; display: flex; flex-direction: column; }
+.kicker { font-family: var(--display); font-size: 12px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: var(--cyan); margin: 0 0 8px; text-shadow: var(--text-glow); }
+.leader h1 { font-family: var(--display); font-size: 34px; font-weight: 700; margin: 0; line-height: 1.1; letter-spacing: .01em; }
+.leader .by { color: var(--muted); font-size: 13px; font-family: var(--mono); margin-top: 4px; }
+.hero-row { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; margin-top: 10px; }
+.big { font-family: var(--display); font-weight: 700; font-size: 92px; line-height: .95; letter-spacing: -.02em; background: var(--grad-v); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(0, 240, 255, .35)); }
+body.no-glow .big { filter: none; }
+.big small { font-size: .4em; }
+.hero-meta { color: var(--muted); font-size: 13px; padding-bottom: 12px; }
+.hero-meta b { color: var(--ink); }
+.leader .bar { margin-top: auto; padding-top: 18px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
+.stat { padding: 14px 16px; background: var(--panel-2); border: 1px solid var(--line); border-left: 2px solid var(--cyan); }
+.stat:nth-child(2n) { border-left-color: var(--magenta); }
+.stat span { display: block; font-size: 10.5px; color: var(--muted); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.stat b { font-family: var(--display); font-size: 19px; font-weight: 700; letter-spacing: .01em; }
+/* blocking error screen: hides everything else */
+body.fatal main > :not(#fatal) { display: none !important; }
+.fatal-box { margin: 60px auto 0; max-width: 640px; padding: 36px 40px; text-align: center; border-color: rgba(255, 77, 109, .45); }
+.fatal-box::before, .fatal-box::after { border-color: var(--red) !important; }
+.fatal-icon { width: 64px; height: 64px; margin: 0 auto 16px; color: var(--red); filter: drop-shadow(0 0 14px rgba(255, 77, 109, .6)); }
+.fatal-box h2 { font-family: var(--display); font-size: 26px; margin: 0 0 10px; }
+.fatal-msg { font-family: var(--mono); font-size: 13px; color: #ffb3c1; background: rgba(255, 77, 109, .08); border: 1px solid rgba(255, 77, 109, .3); border-radius: 6px; padding: 10px 14px; margin: 14px 0; text-align: left; word-break: break-word; }
+.fatal-hint { color: var(--muted); font-size: 13.5px; margin: 0 0 6px; }
+.fatal-box .btn-row { justify-content: center; margin-top: 12px; }
+.k-error { color: var(--red); }
+.alert.stale { border-color: rgba(124, 149, 164, .4); background: rgba(124, 149, 164, .08); color: var(--ink-2); }
+.alert.warn { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-color: rgba(255, 200, 90, .5); background: rgba(255, 200, 90, .08); color: #ffe2a8; }
+.alert.warn span { flex: 1; min-width: 240px; }
+.alert { margin-top: 12px; padding: 10px 14px; border: 1px solid rgba(255, 77, 109, .45); background: rgba(255, 77, 109, .08); color: #ffb3c1; font-size: 13px; font-weight: 600; border-radius: 6px; }
+
+/* sections */
+.section { margin-top: 44px; }
+.section-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.section-head h2 { font-family: var(--display); font-size: 28px; font-weight: 700; margin: 0; line-height: 1.1; letter-spacing: .01em; }
+.sub { color: var(--muted); margin: 6px 0 0; font-size: 13.5px; max-width: 640px; }
+.chips { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; }
+.chip { border: 0; background: transparent; color: var(--muted); padding: 6px 13px; font-size: 12.5px; font-weight: 600; border-radius: 5px; }
+.chip:hover { color: var(--ink); }
+.chip.is-on { background: rgba(0, 240, 255, .14); color: var(--cyan); box-shadow: inset 0 0 0 1px rgba(0, 240, 255, .4); }
+
+/* race */
+.race { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.effort { display: grid; grid-template-columns: 56px 1fr; gap: 14px; padding: var(--pad) 24px calc(var(--pad) - 4px) 14px; transition: border-color .3s; }
+.effort:hover { border-color: var(--line-2); }
+.effort.is-top { border-color: rgba(0, 240, 255, .32); background: linear-gradient(100deg, rgba(0, 240, 255, .07), transparent 40%), var(--panel); }
+.effort.is-fav::before, .effort.is-fav::after { border-color: var(--magenta); }
+.effort.flash { animation: flash 2.6s ease-out; }
+@keyframes flash { from { background: rgba(255, 46, 230, .18); } }
+.e-main { min-width: 0; }
+.e-rank { font-family: var(--display); font-weight: 700; font-size: 36px; line-height: 1; color: var(--faint); text-align: center; padding-top: 2px; }
+.effort.is-top .e-rank { color: var(--cyan); text-shadow: var(--text-glow); }
+.effort.is-top:first-child .e-rank { color: var(--magenta); text-shadow: var(--glow-m); }
+.e-top { display: flex; gap: 14px; align-items: center; }
+.e-avatar { width: 44px; height: 44px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); flex: none; object-fit: cover; display: grid; place-items: center; font-weight: 800; color: var(--muted); font-size: 14px; text-transform: uppercase; }
+.e-title { flex: 1; min-width: 0; }
+.e-title h3 { margin: 0; font-family: var(--display); font-size: 19px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; letter-spacing: .01em; }
+.e-by { margin: 0; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
+.fav { border: 0; background: none; padding: 2px; color: var(--faint); line-height: 0; }
+.fav svg { width: 17px; height: 17px; }
+.fav:hover { color: var(--magenta); }
+.fav.on { color: var(--magenta); filter: drop-shadow(0 0 6px rgba(255, 46, 230, .7)); }
+.e-score { text-align: right; flex: none; }
+.e-score b { display: block; font-family: var(--display); font-size: 36px; font-weight: 700; line-height: 1; color: var(--ink); }
+.effort.is-top .e-score b { color: var(--cyan); text-shadow: var(--text-glow); }
+.e-score b span { font-size: .5em; margin-left: 1px; color: var(--muted); text-shadow: none; }
+.e-score small { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .12em; text-transform: uppercase; }
+.move { font-family: var(--mono); font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+.move.up { background: rgba(43, 255, 176, .1); color: var(--green); box-shadow: inset 0 0 0 1px rgba(43, 255, 176, .35); }
+.move.down { background: rgba(255, 77, 109, .1); color: var(--red); box-shadow: inset 0 0 0 1px rgba(255, 77, 109, .35); }
+.move.new { background: rgba(255, 46, 230, .1); color: var(--magenta); box-shadow: inset 0 0 0 1px rgba(255, 46, 230, .4); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.tag { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 4px; background: rgba(0, 240, 255, .05); border: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
+.tag-rt { border-color: rgba(155, 77, 255, .45); background: rgba(155, 77, 255, .12); color: #d4b8ff; }
+.bar { position: relative; margin-top: 14px; }
+.bar-track { position: relative; height: 10px; background: rgba(0, 240, 255, .07); border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+.bar-track.lg { height: 16px; }
+.bar-fill { position: absolute; inset: 0; background: var(--grad); clip-path: inset(0 100% 0 0); transition: clip-path 1.2s cubic-bezier(.2, .85, .2, 1); box-shadow: var(--glow-c); }
+.bar-ticks i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(4, 7, 12, .8); }
+.ladder { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 11.5px; color: var(--faint); font-weight: 600; }
+.ladder span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ladder span::before { content: ""; width: 7px; height: 7px; transform: rotate(45deg); background: var(--faint); opacity: .5; flex: none; }
+.ladder .is-reached { color: var(--ink); }
+.ladder .is-reached::before { background: var(--cyan); opacity: 1; box-shadow: 0 0 8px var(--cyan); }
+.ladder .is-partial { color: var(--ink-2); }
+.ladder .is-partial::before { background: linear-gradient(90deg, var(--cyan) 50%, var(--faint) 50%); opacity: 1; }
+body.compact .ladder, body.compact .tags .tag.opt { display: none; }
+
+/* last commit */
+.commit { display: flex; align-items: center; gap: 9px; margin-top: 12px; padding-top: 11px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--muted); min-width: 0; }
+.commit .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+.commit.hot .dot { background: var(--green); box-shadow: 0 0 10px var(--green); animation: pulse 2s infinite; }
+.commit.warm .dot { background: var(--gold); box-shadow: 0 0 8px rgba(255, 200, 90, .6); }
+.commit.cold .dot { background: var(--red); }
+.commit b { color: var(--ink); font-weight: 600; white-space: nowrap; }
+.commit.hot b { color: var(--green); }
+.commit code { font: 11.5px var(--mono); background: rgba(0, 240, 255, .08); border: 1px solid var(--line); padding: 1px 6px; border-radius: 3px; color: var(--cyan); }
+.commit .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.commit .src { margin-left: auto; font-size: 11px; color: var(--faint); white-space: nowrap; }
+
+/* waiting + log */
+.mini { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.mini li { padding: 12px 16px; display: grid; gap: 2px; min-width: 0; }
+.mini li b { font-family: var(--display); font-weight: 700; font-size: 15.5px; }
+.mini li span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meter { height: 4px; background: rgba(0, 240, 255, .08); margin: 6px 0 4px; }
+.meter i { display: block; height: 100%; background: var(--grad); box-shadow: var(--glow-c); }
+.log { list-style: none; margin: 0; padding: 4px 0; }
+.log li { display: flex; gap: 14px; padding: 9px 18px; border-top: 1px solid rgba(0, 240, 255, .07); font-size: 13px; align-items: baseline; }
+.log li:first-child { border-top: 0; }
+.log time { color: var(--faint); font-size: 12px; width: 98px; flex: none; font-family: var(--mono); }
+.log .k { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; width: 86px; flex: none; }
+.k-rank { color: var(--magenta); } .k-commit { color: var(--green); } .k-update { color: var(--cyan); }
+.empty { color: var(--muted); padding: 18px; text-align: center; list-style: none; }
+footer { margin: 56px 0 30px; color: var(--faint); font-size: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+/* settings drawer */
+.scrim { position: fixed; inset: 0; background: rgba(2, 4, 8, .6); backdrop-filter: blur(3px); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); z-index: 41; background: linear-gradient(180deg, rgba(10, 18, 30, .98), rgba(5, 9, 15, .98)); border-left: 1px solid var(--line-2); box-shadow: -20px 0 60px rgba(0, 0, 0, .6), var(--glow-c); transform: translateX(105%); transition: transform .3s cubic-bezier(.2, .85, .2, 1); display: flex; flex-direction: column; }
+.open .scrim { opacity: 1; pointer-events: auto; }
+.open .drawer { transform: none; }
+.drawer-head { display: flex; align-items: center; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--line); }
+.drawer-head h2 { font-family: var(--display); font-size: 22px; margin: 0; font-weight: 700; }
+.drawer-body { flex: 1; overflow-y: auto; padding: 6px 22px 22px; }
+.drawer-foot { display: flex; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--line); align-items: center; }
+.saved { font-size: 12.5px; color: var(--green); opacity: 0; transition: opacity .3s; }
+.saved.show { opacity: 1; }
+fieldset { border: 0; margin: 18px 0 0; padding: 0; }
+legend { font-family: var(--display); font-size: 12px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--cyan); margin-bottom: 6px; padding: 0; text-shadow: var(--text-glow); }
+.row { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid rgba(0, 240, 255, .07); }
+.row > div { flex: 1; min-width: 0; }
+.row label, .row .lbl { font-weight: 600; font-size: 13.5px; display: block; }
+.row small { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; margin-top: 2px; }
+.row.sub-row { padding-left: 16px; }
+.row.disabled { opacity: .45; pointer-events: none; }
+.num, .txt, select { background: rgba(0, 240, 255, .05); border: 1px solid var(--line-2); border-radius: 5px; padding: 7px 10px; outline: none; }
+.num { width: 84px; text-align: right; font-family: var(--mono); }
+.txt { width: 210px; font-family: var(--mono); font-size: 12.5px; }
+select { min-width: 150px; }
+select option { background: #0a1220; }
+.num:focus, .txt:focus, select:focus { border-color: var(--cyan); box-shadow: var(--glow-c); }
+.unit { color: var(--muted); font-size: 12px; margin-left: -8px; }
+.switch { position: relative; width: 42px; height: 22px; flex: none; }
+.switch input { opacity: 0; position: absolute; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch i { position: absolute; inset: 0; border-radius: 22px; background: rgba(124, 149, 164, .25); border: 1px solid var(--line-2); transition: background .2s, box-shadow .2s; }
+.switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
+.switch input:checked + i { background: rgba(0, 240, 255, .25); border-color: var(--cyan); box-shadow: var(--glow-c); }
+.switch input:checked + i::after { transform: translateX(20px); background: var(--cyan); }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
+.toast-res { font-size: 12.5px; color: var(--muted); }
+.toast-res.ok { color: var(--green); }
+.toast-res.err { color: #ffb3c1; }
+.path { font-family: var(--mono); font-size: 11.5px; color: var(--faint); word-break: break-all; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: 1fr; }
+  .logo-frame { max-width: 260px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .status { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <div class="wordmark" aria-label="Watcher">WATCHER</div>
+    <span class="spacer"></span>
+    <div class="status" id="status"></div>
+    <button class="btn primary" id="refresh" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span data-i18n="refresh"></span></button>
+    <button class="icon-btn" id="open-settings" type="button" data-i18n-title="settings" data-i18n-aria="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="fatal" hidden>
+    <div class="hud fatal-box">
+      <svg class="fatal-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+      <h2 id="fatal-title"></h2>
+      <div class="fatal-msg" id="fatal-msg"></div>
+      <p class="fatal-hint" id="fatal-hint"></p>
+      <p class="fatal-hint" id="fatal-since"></p>
+      <div class="btn-row">
+        <button class="btn primary" type="button" data-act="refresh" data-i18n="retry"></button>
+        <button class="btn" type="button" data-act="open-site" data-i18n="openSite"></button>
+        <button class="btn" type="button" data-act="open-data" data-i18n="openLog"></button>
+      </div>
+    </div>
+  </section>
+  <section class="hero">
+    <div class="hud logo-frame"><img src="data:image/jpeg;base64,__LOGO__" alt="Watcher"></div>
+    <div class="hud leader">
+      <p class="kicker"><span data-i18n="leader"></span> <span class="slashes">///</span></p>
+      <h1 id="leader-name">—</h1>
+      <div class="by" id="leader-by"></div>
+      <div class="hero-row">
+        <div class="big" id="leader-score">—</div>
+        <div class="hero-meta" id="hero-meta"></div>
+      </div>
+      <div class="bar"><div class="bar-track lg"><div class="bar-fill" id="hero-fill"></div><div class="bar-ticks" id="hero-ticks"></div></div></div>
+    </div>
+  </section>
+  <div class="stats" id="stats"></div>
+  <div id="alerts"></div>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <p class="kicker"><span data-i18n="race.kicker"></span> <span class="slashes">///</span></p>
+        <h2 data-i18n="race.title"></h2>
+        <p class="sub" data-i18n="race.sub"></p>
+      </div>
+      <span class="spacer"></span>
+      <div class="chips" id="view">
+        <button class="chip is-on" data-view="all" type="button" data-i18n="view.all"></button>
+        <button class="chip" data-view="fav" type="button" data-i18n="view.fav"></button>
+      </div>
+      <div class="chips" id="sort">
+        <button class="chip is-on" data-sort="rank" type="button" data-i18n="sort.rank"></button>
+        <button class="chip" data-sort="commit" type="button" data-i18n="sort.commit"></button>
+      </div>
+    </div>
+    <ol class="race" id="race"></ol>
+  </section>
+
+  <section class="section" id="waiting-section">
+    <div class="section-head"><div>
+      <p class="kicker"><span data-i18n="waiting.kicker"></span> <span class="slashes">///</span></p>
+      <h2 data-i18n="waiting.title"></h2>
+    </div></div>
+    <ul class="mini" id="waiting"></ul>
+  </section>
+
+  <section class="section">
+    <div class="section-head"><div>
+      <p class="kicker"><span data-i18n="log.kicker"></span> <span class="slashes">///</span></p>
+      <h2 data-i18n="log.title"></h2>
+    </div></div>
+    <ul class="log hud" id="log"></ul>
+  </section>
+
+  <footer><span class="slashes">///</span> <span data-i18n="footer"></span></footer>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" data-i18n-aria="settings">
+  <div class="drawer-head">
+    <h2><span data-i18n="settings"></span> <span class="slashes">///</span></h2>
+    <span class="spacer"></span>
+    <button class="icon-btn" id="close-settings" type="button" data-i18n-aria="close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <form class="drawer-body" id="settings" autocomplete="off">
+    <fieldset>
+      <legend data-i18n="s.general"></legend>
+      <div class="row"><div><label for="language" data-i18n="s.language"></label><small data-i18n="s.languageHelp"></small></div>
+        <select id="language"><option value="auto" data-i18n="s.langAuto"></option><option value="en">English</option><option value="fr">Français</option></select></div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.checks"></legend>
+      <div class="row"><div><label for="interval_min" data-i18n="s.siteData"></label><small data-i18n="s.siteDataHelp"></small></div><input class="num" type="number" min="1" max="1440" id="interval_min"><span class="unit">min</span></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>GitHub</legend>
+      <div class="row"><div><span class="lbl" data-i18n="s.ghFollow"></span><small data-i18n="s.ghFollowHelp"></small></div><label class="switch"><input type="checkbox" id="github_enabled"><i></i></label></div>
+      <div class="row sub-row" data-dep="github_enabled"><div><label for="github_interval_min" data-i18n="s.ghEvery"></label><small data-i18n="s.ghEveryHelp"></small></div><input class="num" type="number" min="5" max="1440" id="github_interval_min"><span class="unit">min</span></div>
+      <div class="row sub-row" data-dep="github_enabled"><div><label for="github_token" data-i18n="s.token"></label><small id="token-state"></small></div><input class="txt" type="password" id="github_token" placeholder="ghp_…"></div>
+      <div class="row sub-row" data-dep="github_enabled" id="clear-token-row"><div><span class="lbl" data-i18n="s.clearToken"></span></div><label class="switch"><input type="checkbox" id="clear_token"><i></i></label></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Notifications</legend>
+      <div class="row"><div><span class="lbl" data-i18n="s.notify"></span><small data-i18n="s.notifyHelp"></small></div><label class="switch"><input type="checkbox" id="notify"><i></i></label></div>
+      <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nRank"></span></div><label class="switch"><input type="checkbox" id="notify_rank"><i></i></label></div>
+      <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nScore"></span></div><label class="switch"><input type="checkbox" id="notify_score"><i></i></label></div>
+      <div class="row sub-row" data-dep="notify"><div><label for="score_threshold" data-i18n="s.threshold"></label><small data-i18n="s.thresholdHelp"></small></div><input class="num" type="number" min="0" max="100" step="0.1" id="score_threshold"><span class="unit">pts</span></div>
+      <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nNew"></span></div><label class="switch"><input type="checkbox" id="notify_new"><i></i></label></div>
+      <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nLeft"></span></div><label class="switch"><input type="checkbox" id="notify_left"><i></i></label></div>
+      <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nCommit"></span></div><label class="switch"><input type="checkbox" id="notify_commits"><i></i></label></div>
+      <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nEvery"></span><small data-i18n="s.nEveryHelp"></small></div><label class="switch"><input type="checkbox" id="notify_every_update"><i></i></label></div>
+      <div class="row sub-row" data-dep="notify"><div><label for="sound" data-i18n="s.sound"></label></div>
+        <select id="sound"><option value="Default" data-i18n="snd.default"></option><option value="IM" data-i18n="snd.im"></option><option value="Mail" data-i18n="snd.mail"></option><option value="Reminder" data-i18n="snd.reminder"></option><option value="SMS">SMS</option><option value="" data-i18n="snd.silent"></option></select></div>
+      <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.persistent"></span><small data-i18n="s.persistentHelp"></small></div><label class="switch"><input type="checkbox" id="persistent"><i></i></label></div>
+      <div class="btn-row" style="align-items:center"><button class="btn" type="button" id="test-toast" data-i18n="s.test"></button><span class="toast-res" id="toast-res"></span></div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.filters"></legend>
+      <div class="row"><div><label for="top_n" data-i18n="s.top"></label><small data-i18n="s.topHelp"></small></div><input class="num" type="number" min="0" max="100" id="top_n"></div>
+      <div class="row"><div><span class="lbl" data-i18n="s.favOnly"></span><small><span data-i18n="s.favOnlyHelp"></span> <span id="fav-count"></span></small></div><label class="switch"><input type="checkbox" id="favorites_only"><i></i></label></div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.startup"></legend>
+      <div class="row"><div><span class="lbl" data-i18n="s.autostart"></span><small data-i18n="s.autostartHelp"></small></div><label class="switch"><input type="checkbox" id="autostart"><i></i></label></div>
+      <div class="row"><div><span class="lbl" data-i18n="s.startMin"></span><small data-i18n="s.startMinHelp"></small></div><label class="switch"><input type="checkbox" id="start_minimized"><i></i></label></div>
+      <div class="row"><div><span class="lbl" data-i18n="s.closeTray"></span><small data-i18n="s.closeTrayHelp"></small></div><label class="switch"><input type="checkbox" id="close_to_tray"><i></i></label></div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.display"></legend>
+      <div class="row"><div><span class="lbl" data-i18n="s.glow"></span></div><label class="switch"><input type="checkbox" id="glow"><i></i></label></div>
+      <div class="row"><div><span class="lbl" data-i18n="s.anim"></span></div><label class="switch"><input type="checkbox" id="animations"><i></i></label></div>
+      <div class="row"><div><span class="lbl" data-i18n="s.compact"></span><small data-i18n="s.compactHelp"></small></div><label class="switch"><input type="checkbox" id="compact"><i></i></label></div>
+      <div class="row"><div><span class="lbl" data-i18n="s.showWaiting"></span></div><label class="switch"><input type="checkbox" id="show_waiting"><i></i></label></div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.data"></legend>
+      <div class="btn-row">
+        <button class="btn" type="button" id="open-data" data-i18n="s.openFolder"></button>
+        <button class="btn danger" type="button" id="reset-history" data-i18n="s.resetHistory"></button>
+        <button class="btn danger" type="button" id="reset-settings" data-i18n="s.resetSettings"></button>
+        <button class="btn danger" type="button" id="quit" data-i18n="s.quit"></button>
+      </div>
+      <div class="path" id="data-dir"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.about"></legend>
+      <div class="row"><div><span class="lbl">Watcher</span><small><span id="about-version"></span> · <span data-i18n="s.aboutText"></span></small><small data-i18n="s.aboutLegal"></small></div></div>
+      <div class="btn-row"><button class="btn" type="button" data-act="open-notif-settings" data-i18n="s.winNotif"></button></div>
+    </fieldset>
+  </form>
+  <div class="drawer-foot">
+    <span class="saved" id="saved" data-i18n="s.saved"></span>
+    <span class="spacer"></span>
+    <button class="btn" type="button" id="cancel-settings" data-i18n="cancel"></button>
+    <button class="btn primary" type="button" id="save-settings" data-i18n="save"></button>
+  </div>
+</aside>
+
+<script>
+(() => {
+  /* ---------- translations ---------- */
+  const I18N = {
+    en: {
+      refresh: 'Refresh', settings: 'Settings', close: 'Close', retry: 'Retry', openSite: 'Open the site', openLog: 'Open the log',
+      leader: 'Current leader', 'race.kicker': 'Leaderboard', 'race.title': 'The race',
+      'race.sub': 'Builds tested in PortWatch Lab, ranked by community score (best RT mode, 25 testers minimum).',
+      'view.all': 'All', 'view.fav': 'Favourites', 'sort.rank': 'Progress', 'sort.commit': 'Last commit',
+      'waiting.kicker': 'Waiting', 'waiting.title': 'Not enough testers yet', 'log.kicker': 'History', 'log.title': 'Change log',
+      footer: 'Data: portwatch-vi.xyz (community.json, tracker.json) and the GitHub API.',
+      'st.checking': 'Checking…', 'st.fault': 'Data error', 'st.offline': 'Offline', 'st.nextTry': 'Next try: {0}',
+      'st.checked': 'Checked <b>{0}</b>', 'st.next': 'Next: {0}',
+      noData: 'Waiting for data', testers: '{0} testers', ref: 'Ref.: {0}',
+      'stat.lab': 'Lab scores', 'stat.tracker': 'Site tracker', 'stat.commit': 'Last commit', 'stat.testers': 'Testers / reports',
+      'fatal.data': 'Watcher can no longer read the site’s data',
+      'fatal.dataHint': 'The site has most likely changed how its data is organised. A new version of Watcher is needed. Notifications are paused meanwhile, and Watcher retries at every check.',
+      'fatal.net': 'Cannot reach portwatch-vi.xyz', 'fatal.netHint': 'Check your internet connection. Watcher retries automatically.',
+      'fatal.since': 'Problem detected {0} ({1}).', 'fatal.next': 'Next try at {0}.',
+      'alert.notifApp': 'Watcher’s notifications are turned off in Windows: you won’t be told about changes.',
+      'alert.notifAll': 'Notifications are turned off in Windows: you won’t be told about changes.',
+      'alert.openWin': 'Open Windows settings',
+      'alert.offline': 'Offline: {0} Showing data from {1} ({2}). Next try at {3}.',
+      version: 'Version {0}',
+      'fav.none': 'No ranked favourite. Click a build’s star to add it.', 'race.empty': 'No data yet.',
+      'waiting.count': '{0} / 25 testers', 'waiting.empty': 'No build waiting.',
+      'log.empty': 'Nothing yet. Changes will show up here.',
+      'kind.rank': 'Ranking', 'kind.commit': 'Commit', 'kind.update': 'Data', 'kind.error': 'Error',
+      'fav.add': 'Add to favourites', 'fav.remove': 'Remove from favourites',
+      'move.new': 'NEW', 'move.newTip': 'Entered {0}', 'move.tip': 'Since {0}: #{1}, {2}%',
+      'commit.unknown': 'Last commit unknown', 'commit.noRepo': 'No public repository',
+      'commit.push': 'Last push {0}', 'commit.viaTracker': 'via site tracker', 'commit.last': 'Last commit {0}',
+      'tag.testers': '{0} testers', 'tag.render': 'Render {0}%', 'tag.vram': '{0} GB VRAM', 'tag.works': 'Works {0}%', 'tag.crash': '{0} crash/h',
+      'step.loads': 'Exe runs', 'step.boots': 'First frame', 'step.menu': 'Main menu', 'step.world': 'In the world', 'step.playable': 'Playable',
+      'step.groundwork': 'Groundwork', 'step.complete': 'Complete',
+      'ago.now': 'just now', 'ago.min': '{0} min ago', 'ago.h': '{0} h ago', 'ago.hm': '{0} h {1} ago', 'ago.d1': '1 day ago', 'ago.d': '{0} days ago',
+      's.general': 'General', 's.language': 'Language', 's.languageHelp': 'Automatic follows the Windows language.', 's.langAuto': 'Automatic (system)',
+      's.checks': 'Checks', 's.siteData': 'Site data', 's.siteDataHelp': 'How often community.json and tracker.json are read. The Lab recalculates about every 15 min.',
+      's.ghFollow': 'Follow commits', 's.ghFollowHelp': 'Reads the last commit of each repository through the GitHub API.',
+      's.ghEvery': 'Frequency', 's.ghEveryHelp': 'Without a token: 60 requests/h, so 30 min minimum is advised. With a token: 5 min is fine.',
+      's.token': 'GitHub token', 's.tokenNone': 'A “no scope” token is enough. Stored on this PC only.', 's.tokenSaved': 'A token is saved. Leave empty to keep it.',
+      's.clearToken': 'Delete the saved token',
+      's.notify': 'Windows notifications', 's.notifyHelp': 'Master switch (also in the tray icon menu).',
+      's.nRank': 'Rank change', 's.nScore': 'Score change', 's.threshold': 'Minimum score change', 's.thresholdHelp': 'Smaller moves are ignored.',
+      's.nNew': 'New ranked build', 's.nLeft': 'Build leaving the race', 's.nCommit': 'New commit',
+      's.nEvery': 'Every data update', 's.nEveryHelp': 'Even when the ranking does not change. About every 15 min.',
+      's.sound': 'Sound', 'snd.default': 'Default', 'snd.im': 'Message', 'snd.mail': 'Mail', 'snd.reminder': 'Reminder', 'snd.silent': 'Silent',
+      's.persistent': 'Stay on screen', 's.persistentHelp': 'The notification stays until you close it.',
+      's.test': 'Send a test notification', 's.testSending': 'Sending…',
+      's.testOk': 'Sent to Windows. Nothing on screen? Check “Do not disturb” and Watcher’s notifications in Settings > System > Notifications.',
+      's.testErr': 'Error: {0}',
+      's.filters': 'Filters', 's.top': 'Top only', 's.topHelp': '0 = every build. E.g. 3 = only what touches the podium.',
+      's.favOnly': 'My favourites only', 's.favOnlyHelp': 'Click a build’s star to add it.', 's.favCount': '{0} favourite(s).',
+      's.startup': 'Startup and window', 's.autostart': 'Start with Windows', 's.autostartHelp': 'Starts minimised in the notification area.',
+      's.startMin': 'Start minimised', 's.startMinHelp': 'Also when launched by hand.',
+      's.closeTray': 'Close = minimise', 's.closeTrayHelp': 'The close button keeps Watcher in the notification area. Off: it quits.',
+      's.display': 'Display', 's.glow': 'Glow effects', 's.anim': 'Animations', 's.compact': 'Compact mode', 's.compactHelp': 'Hides the steps and some tags.',
+      's.showWaiting': '“Waiting” section',
+      's.data': 'Data', 's.openFolder': 'Open the folder', 's.resetHistory': 'Clear history', 's.resetSettings': 'Default settings', 's.quit': 'Quit Watcher',
+      's.confirmHistory': 'Clear the log and the move badges?', 's.confirmSettings': 'Reset every setting to default (favourites are kept)?',
+      's.about': 'About', 's.aboutText': 'Tracks the portwatch-vi.xyz leaderboard and the builds’ GitHub commits.',
+      's.aboutLegal': 'Independent project, not affiliated with PortWatch VI. Data belongs to its authors.',
+      's.winNotif': 'Windows notification settings', 's.saved': '✓ Saved', cancel: 'Cancel', save: 'Save',
+      'm.rank.new': '{0} enters the race: #{1} ({2}%)', 'm.rank.move': '{0}: {1}', 'm.rank.left': '{0} leaves the race (was #{1})',
+      'm.commit': '{0}: “{1}”', 'm.update.lab': 'Lab scores recalculated', 'm.update.tracker': 'Site tracker updated',
+      'm.update.recovered': 'Site data is readable again', 'm.mass': 'Massive ranking change: notifications held for this update',
+      'm.err.notfound': '{0} can no longer be found on the site (HTTP {1}).', 'm.err.forbidden': 'The site refuses access to {0} (HTTP {1}).',
+      'm.err.server': 'The site is not responding properly (HTTP {0}).', 'm.err.unreachable': 'Cannot reach portwatch-vi.xyz ({0}).',
+      'm.err.json': '{0} is no longer valid JSON ({1}).', 'm.err.nobuilds': 'community.json no longer contains the “builds” list.',
+      'm.err.noscore': 'No readable score in community.json (“lab.score” field missing).',
+      'm.err.nousable': 'No usable build in community.json (“status” or “testers” fields changed?).',
+      'm.warn.tracker': 'tracker.json is no longer recognised: push dates and tracker time unavailable.',
+      'm.warn.tracker_http': 'tracker.json is unavailable (HTTP {0}): push dates unavailable.',
+      'm.gh.ratelimit': 'GitHub limit reached: add a token in Settings', 'm.gh.badtoken': 'GitHub token rejected (401): check it in Settings', 'm.gh.other': 'GitHub: {0}',
+    },
+    fr: {
+      refresh: 'Actualiser', settings: 'Paramètres', close: 'Fermer', retry: 'Réessayer', openSite: 'Ouvrir le site', openLog: 'Ouvrir le journal',
+      leader: 'Leader actuel', 'race.kicker': 'Classement', 'race.title': 'La course',
+      'race.sub': 'Builds testés dans PortWatch Lab, classés par score communautaire (meilleur mode RT, 25 testeurs minimum).',
+      'view.all': 'Tous', 'view.fav': 'Favoris', 'sort.rank': 'Progression', 'sort.commit': 'Dernier commit',
+      'waiting.kicker': 'En attente', 'waiting.title': 'Pas encore assez de testeurs', 'log.kicker': 'Historique', 'log.title': 'Journal des changements',
+      footer: 'Données : portwatch-vi.xyz (community.json, tracker.json) et API GitHub.',
+      'st.checking': 'Vérification…', 'st.fault': 'Erreur de données', 'st.offline': 'Hors ligne', 'st.nextTry': 'Prochain essai : {0}',
+      'st.checked': 'Vérifié <b>{0}</b>', 'st.next': 'Prochaine : {0}',
+      noData: 'En attente de données', testers: '{0} testeurs', ref: 'Réf. : {0}',
+      'stat.lab': 'Scores Lab', 'stat.tracker': 'Tracker du site', 'stat.commit': 'Dernier commit', 'stat.testers': 'Testeurs / rapports',
+      'fatal.data': 'Watcher ne peut plus lire les données du site',
+      'fatal.dataHint': 'Le site a sûrement changé l’organisation de ses données. Une nouvelle version de Watcher est nécessaire. Les notifications sont suspendues en attendant, et Watcher réessaie à chaque vérification.',
+      'fatal.net': 'Impossible de joindre portwatch-vi.xyz', 'fatal.netHint': 'Vérifie ta connexion internet. Watcher réessaie automatiquement.',
+      'fatal.since': 'Problème détecté {0} ({1}).', 'fatal.next': 'Prochain essai à {0}.',
+      'alert.notifApp': 'Les notifications de Watcher sont désactivées dans Windows : tu ne seras pas prévenu des changements.',
+      'alert.notifAll': 'Les notifications sont désactivées dans Windows : tu ne seras pas prévenu des changements.',
+      'alert.openWin': 'Ouvrir les paramètres Windows',
+      'alert.offline': 'Hors ligne : {0} Données affichées du {1} ({2}). Nouvel essai à {3}.',
+      version: 'Version {0}',
+      'fav.none': 'Aucun favori classé. Clique l’étoile d’un build pour l’ajouter.', 'race.empty': 'Aucune donnée pour l’instant.',
+      'waiting.count': '{0} / 25 testeurs', 'waiting.empty': 'Aucun build en attente.',
+      'log.empty': 'Rien pour l’instant. Les changements apparaîtront ici.',
+      'kind.rank': 'Classement', 'kind.commit': 'Commit', 'kind.update': 'Données', 'kind.error': 'Erreur',
+      'fav.add': 'Ajouter aux favoris', 'fav.remove': 'Retirer des favoris',
+      'move.new': 'NOUVEAU', 'move.newTip': 'Entré {0}', 'move.tip': 'Depuis {0} : #{1}, {2} %',
+      'commit.unknown': 'Dernier commit inconnu', 'commit.noRepo': 'Pas de dépôt public',
+      'commit.push': 'Dernier push {0}', 'commit.viaTracker': 'via tracker du site', 'commit.last': 'Dernier commit {0}',
+      'tag.testers': '{0} testeurs', 'tag.render': 'Rendu {0} %', 'tag.vram': '{0} Go VRAM', 'tag.works': 'Fonctionne {0} %', 'tag.crash': '{0} crash/h',
+      'step.loads': 'Exe lancé', 'step.boots': 'Première image', 'step.menu': 'Menu principal', 'step.world': 'Dans le monde', 'step.playable': 'Jouable',
+      'step.groundwork': 'Fondations', 'step.complete': 'Terminé',
+      'ago.now': 'à l’instant', 'ago.min': 'il y a {0} min', 'ago.h': 'il y a {0} h', 'ago.hm': 'il y a {0} h {1}', 'ago.d1': 'il y a 1 jour', 'ago.d': 'il y a {0} jours',
+      's.general': 'Général', 's.language': 'Langue', 's.languageHelp': 'Automatique suit la langue de Windows.', 's.langAuto': 'Automatique (système)',
+      's.checks': 'Vérifications', 's.siteData': 'Données du site', 's.siteDataHelp': 'Fréquence de lecture de community.json et tracker.json. Le Lab recalcule environ toutes les 15 min.',
+      's.ghFollow': 'Suivre les commits', 's.ghFollowHelp': 'Lit le dernier commit de chaque dépôt via l’API GitHub.',
+      's.ghEvery': 'Fréquence', 's.ghEveryHelp': 'Sans token : 60 requêtes/h, donc 30 min minimum conseillé. Avec token : 5 min possible.',
+      's.token': 'Token GitHub', 's.tokenNone': 'Token « no scope » suffisant. Stocké seulement sur ce PC.', 's.tokenSaved': 'Un token est enregistré. Laisse vide pour le garder.',
+      's.clearToken': 'Supprimer le token enregistré',
+      's.notify': 'Notifications Windows', 's.notifyHelp': 'Interrupteur général (aussi dans le menu de l’icône).',
+      's.nRank': 'Changement de rang', 's.nScore': 'Changement de score', 's.threshold': 'Écart de score minimal', 's.thresholdHelp': 'Ignore les variations plus petites.',
+      's.nNew': 'Nouveau build classé', 's.nLeft': 'Build qui quitte le classement', 's.nCommit': 'Nouveau commit',
+      's.nEvery': 'Chaque mise à jour des données', 's.nEveryHelp': 'Même sans changement de classement. Environ toutes les 15 min.',
+      's.sound': 'Son', 'snd.default': 'Par défaut', 'snd.im': 'Message', 'snd.mail': 'Courrier', 'snd.reminder': 'Rappel', 'snd.silent': 'Silencieux',
+      's.persistent': 'Rester à l’écran', 's.persistentHelp': 'La notification reste jusqu’à ce que tu la fermes.',
+      's.test': 'Tester une notification', 's.testSending': 'Envoi…',
+      's.testOk': 'Envoyée à Windows. Rien à l’écran ? Vérifie « Ne pas déranger » et les notifications de Watcher dans Paramètres > Système > Notifications.',
+      's.testErr': 'Erreur : {0}',
+      's.filters': 'Filtres', 's.top': 'Seulement le top', 's.topHelp': '0 = tous les builds. Ex. 3 = seulement ce qui touche le podium.',
+      's.favOnly': 'Seulement mes favoris', 's.favOnlyHelp': 'Clique l’étoile d’un build pour l’ajouter.', 's.favCount': '{0} favori(s).',
+      's.startup': 'Démarrage et fenêtre', 's.autostart': 'Lancer avec Windows', 's.autostartHelp': 'Démarre réduit dans la zone de notification.',
+      's.startMin': 'Démarrer réduit', 's.startMinHelp': 'Même au lancement manuel.',
+      's.closeTray': 'Fermer = réduire', 's.closeTrayHelp': 'La croix garde Watcher dans la zone de notification. Désactivé : la croix quitte.',
+      's.display': 'Affichage', 's.glow': 'Effets lumineux', 's.anim': 'Animations', 's.compact': 'Mode compact', 's.compactHelp': 'Cache les étapes et une partie des étiquettes.',
+      's.showWaiting': 'Section « En attente »',
+      's.data': 'Données', 's.openFolder': 'Ouvrir le dossier', 's.resetHistory': 'Effacer l’historique', 's.resetSettings': 'Paramètres par défaut', 's.quit': 'Quitter Watcher',
+      's.confirmHistory': 'Effacer le journal et les badges de mouvement ?', 's.confirmSettings': 'Remettre tous les paramètres par défaut (les favoris sont gardés) ?',
+      's.about': 'À propos', 's.aboutText': 'Suivi du classement de portwatch-vi.xyz et des commits GitHub des builds.',
+      's.aboutLegal': 'Projet indépendant, non affilié à PortWatch VI. Les données appartiennent à leurs auteurs.',
+      's.winNotif': 'Paramètres de notification Windows', 's.saved': '✓ Enregistré', cancel: 'Annuler', save: 'Enregistrer',
+      'm.rank.new': '{0} entre dans le classement : #{1} ({2}%)', 'm.rank.move': '{0} : {1}', 'm.rank.left': '{0} quitte le classement (était #{1})',
+      'm.commit': '{0} : « {1} »', 'm.update.lab': 'Scores du Lab recalculés', 'm.update.tracker': 'Tracker du site mis à jour',
+      'm.update.recovered': 'Les données du site sont de nouveau lisibles', 'm.mass': 'Changement massif du classement : notifications suspendues pour cette mise à jour',
+      'm.err.notfound': '{0} est introuvable sur le site (HTTP {1}).', 'm.err.forbidden': 'Le site refuse l’accès à {0} (HTTP {1}).',
+      'm.err.server': 'Le site répond mal (HTTP {0}).', 'm.err.unreachable': 'Impossible de joindre portwatch-vi.xyz ({0}).',
+      'm.err.json': '{0} n’est plus un JSON valide ({1}).', 'm.err.nobuilds': 'community.json ne contient plus la liste « builds ».',
+      'm.err.noscore': 'Aucun score lisible dans community.json (champ « lab.score » introuvable).',
+      'm.err.nousable': 'Aucun build exploitable dans community.json (champs « status » ou « testers » changés ?).',
+      'm.warn.tracker': 'tracker.json n’est plus reconnu : dates de push et heure du tracker indisponibles.',
+      'm.warn.tracker_http': 'tracker.json est indisponible (HTTP {0}) : dates de push indisponibles.',
+      'm.gh.ratelimit': 'Limite GitHub atteinte : ajoute un token dans les paramètres', 'm.gh.badtoken': 'Token GitHub refusé (401) : vérifie-le dans les paramètres', 'm.gh.other': 'GitHub : {0}',
+    },
+  };
+  let lang = (navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+  const t = (k, ...a) => String(I18N[lang][k] ?? I18N.en[k] ?? k).replace(/\{(\d)\}/g, (_, i) => a[i] ?? '');
+  const loc = () => (lang === 'fr' ? 'fr-FR' : 'en-GB');
+  // A saved message (code + args) in the active language; falls back to its stored text.
+  const msg = (m) => (!m ? '' : m.code && I18N.en['m.' + m.code] ? t('m.' + m.code, ...(m.args || [])) : (m.text || m.message || ''));
+
+  function applyStatic() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle); });
+    document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+  }
+
+  /* ---------- helpers ---------- */
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => document.querySelectorAll(s);
+  const post = (m) => window.ipc.postMessage(m);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
+  const STEPS = ['loads', 'boots', 'menu', 'world', 'playable'];
+  const stepLabel = (k) => (I18N.en['step.' + k] ? t('step.' + k) : k);
+  // Lab scale: the ladder fills 0-30 %, Playable at 30.
+  const ticksHtml = STEPS.map((_, i) => `<i style="left:${(i + 1) * 6}%"></i>`).join('');
+  const pct = (n) => (Math.round(n * 10) / 10).toLocaleString(loc());
+  const fmt = (n) => Number(n).toLocaleString(loc());
+  const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
+  const STAR_O = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
+
+  let data = null;
+  let sort = 'rank';
+  let view = 'all';
+  const seen = new Map(); // id -> last score shown, to flash changed cards
+
+  const ms = (v) => (typeof v === 'number' ? v * 1000 : Date.parse(v));
+  function ago(v) {
+    const ts = ms(v);
+    if (!Number.isFinite(ts) || ts <= 0) return '—';
+    const s = Math.max(0, (Date.now() - ts) / 1000);
+    if (s < 60) return t('ago.now');
+    if (s < 3600) return t('ago.min', Math.floor(s / 60));
+    if (s < 86400) { const m = Math.floor((s % 3600) / 60); return m ? t('ago.hm', Math.floor(s / 3600), String(m).padStart(2, '0')) : t('ago.h', Math.floor(s / 3600)); }
+    const d = Math.floor(s / 86400);
+    return d === 1 ? t('ago.d1') : t('ago.d', d);
+  }
+  const clock = (v) => new Date(ms(v)).toLocaleString(loc(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const hhmm = (v) => new Date(ms(v)).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' });
+  const freshness = (v) => { const h = (Date.now() - ms(v)) / 3.6e6; return h < 24 ? 'hot' : h < 72 ? 'warm' : 'cold'; };
+  const isFav = (id) => !!data?.config?.favorites?.includes(id);
+
+  const avatar = (b) => {
+    const owner = REPO_RE.test(b.repo || '') ? b.repo.split('/')[0] : '';
+    const initials = esc((b.name || b.id || '?').slice(0, 2));
+    return owner
+      ? `<img class="e-avatar" src="https://github.com/${encodeURIComponent(owner)}.png?size=88" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;e-avatar&quot;>${initials}</span>'">`
+      : `<span class="e-avatar">${initials}</span>`;
+  };
+  const ghUrl = (b) => (REPO_RE.test(b.repo || '') ? `https://github.com/${b.repo}` : '');
+  const favBtn = (b) => `<button class="fav ${isFav(b.id) ? 'on' : ''}" type="button" data-fav="${esc(b.id)}" title="${esc(t(isFav(b.id) ? 'fav.remove' : 'fav.add'))}">${isFav(b.id) ? STAR : STAR_O}</button>`;
+
+  function moveBadge(b) {
+    const m = b.move;
+    if (!m) return '';
+    if (m.prevRank == null) return `<span class="move new" title="${esc(t('move.newTip', ago(m.at)))}">${esc(t('move.new'))}</span>`;
+    const d = m.prevRank - b.rank;
+    const ds = m.prevScore != null ? b.lab.score - m.prevScore : 0;
+    const parts = [];
+    if (d) parts.push(`${d > 0 ? '▲' : '▼'}${Math.abs(d)}`);
+    if (Math.abs(ds) >= 0.05) parts.push(`${ds > 0 ? '+' : '−'}${pct(Math.abs(ds))}`);
+    if (!parts.length) return '';
+    const cls = d > 0 || (!d && ds > 0) ? 'up' : 'down';
+    return `<span class="move ${cls}" title="${esc(t('move.tip', clock(m.at), m.prevRank, pct(m.prevScore ?? 0)))}">${parts.join(' ')}</span>`;
+  }
+
+  function commitLine(b) {
+    const c = b.commit;
+    if (!c) return `<div class="commit"><span class="dot"></span>${esc(t(b.repo ? 'commit.unknown' : 'commit.noRepo'))}</div>`;
+    const when = `<b title="${esc(clock(c.date))}">${esc(ago(c.date))}</b>`;
+    if (c.src === 'tracker') return `<div class="commit ${freshness(c.date)}"><span class="dot"></span>${t('commit.push', when)}<span class="src">${esc(t('commit.viaTracker'))}</span></div>`;
+    const sha = `<code>${esc((c.sha || '').slice(0, 7))}</code>`;
+    return `<div class="commit ${freshness(c.date)}"><span class="dot"></span>${t('commit.last', when)} ${c.url ? `<a href="${esc(c.url)}">${sha}</a>` : sha}<span class="msg" title="${esc(c.message)}">${esc(c.message)}</span></div>`;
+  }
+
+  const ladder = (b) => `<div class="ladder">${STEPS.map((k) => {
+    const v = +(b.gta || {})[k] || 0;
+    return `<span class="${v >= 1 ? 'is-reached' : v > 0 ? 'is-partial' : ''}">${esc(stepLabel(k))}</span>`;
+  }).join('')}</div>`;
+
+  function card(b) {
+    const L = b.lab || {};
+    const url = ghUrl(b);
+    const g = b.gta || {};
+    const tags = [
+      b.rt && `<span class="tag tag-rt">RT ${b.rt === 'on' ? 'ON' : 'OFF'}</span>`,
+      `<span class="tag">${esc(t('tag.testers', fmt(b.testers || 0)))}</span>`,
+      g.fps != null && `<span class="tag">${pct(g.fps)} FPS</span>`,
+      g.render != null && `<span class="tag opt">${esc(t('tag.render', Math.round(g.render * 100)))}</span>`,
+      g.vramGb != null && `<span class="tag opt">${esc(t('tag.vram', pct(g.vramGb)))}</span>`,
+      b.worksShare && `<span class="tag opt">${esc(t('tag.works', Math.round(b.worksShare * 100)))}</span>`,
+      b.crashesPerHour != null && `<span class="tag opt">${esc(t('tag.crash', pct(b.crashesPerHour)))}</span>`,
+    ].filter(Boolean).join('');
+    return `
+    <li class="effort hud ${b.rank <= 3 ? 'is-top' : ''} ${isFav(b.id) ? 'is-fav' : ''}" data-id="${esc(b.id)}">
+      <div class="e-rank">${String(b.rank).padStart(2, '0')}</div>
+      <div class="e-main">
+        <div class="e-top">
+          ${avatar(b)}
+          <div class="e-title">
+            <h3>${url ? `<a href="${esc(url)}">${esc(b.name)}</a>` : esc(b.name)} ${favBtn(b)} ${moveBadge(b)}</h3>
+            ${url ? `<p class="e-by">${esc(b.repo)}</p>` : ''}
+          </div>
+          <div class="e-score"><b>${pct(L.score)}<span>%</span></b>${L.reached ? `<small>${esc(stepLabel(L.reached))}</small>` : ''}</div>
+        </div>
+        <div class="tags">${tags}</div>
+        <div class="bar">
+          <div class="bar-track"><div class="bar-fill" data-w="${L.score}"></div><div class="bar-ticks">${ticksHtml}</div></div>
+          ${b.short ? '' : ladder(b)}
+        </div>
+        ${commitLine(b)}
+      </div>
+    </li>`;
+  }
+
+  const fill = (el, w) => requestAnimationFrame(() => { el.style.clipPath = `inset(0 ${100 - Math.max(0, Math.min(100, w))}% 0 0)`; });
+
+  function applyDisplay(c) {
+    document.body.classList.toggle('no-glow', !c.glow);
+    document.body.classList.toggle('no-anim', !c.animations);
+    document.body.classList.toggle('compact', !!c.compact);
+    $('#waiting-section').hidden = !c.show_waiting;
+  }
+
+  function render() {
+    if (!data) return;
+    const d = data;
+    if (d.lang && d.lang !== lang) { lang = d.lang; applyStatic(); }
+    applyDisplay(d.config || {});
+    document.body.classList.toggle('busy', !!d.busy);
+    $('#refresh').disabled = !!d.busy;
+    $('#status').innerHTML = d.busy
+      ? `<span class="live"></span>${esc(t('st.checking'))}`
+      : d.fault
+        ? `<span class="live bad"></span>${esc(t('st.fault'))}<br>${esc(t('st.nextTry', hhmm(d.nextAt)))}`
+      : d.error
+        ? `<span class="live bad"></span>${esc(t('st.offline'))}<br>${esc(t('st.nextTry', hhmm(d.nextAt)))}`
+      : `<span class="live"></span>${t('st.checked', esc(ago(d.checkedAt)))}<br>${esc(t('st.next', hhmm(d.nextAt)))}${d.githubNextAt ? ` · GitHub ${esc(hhmm(d.githubNextAt))}` : ''}`;
+
+    const leader = d.ranked[0];
+    $('#leader-name').textContent = leader ? leader.name : t('noData');
+    $('#leader-by').textContent = leader?.repo || '';
+    $('#leader-score').innerHTML = leader ? `${pct(leader.lab.score)}<small>%</small>` : '—';
+    $('#hero-meta').innerHTML = leader
+      ? `<b>${esc(stepLabel(leader.lab.reached || ''))}</b> · ${esc(t('testers', fmt(leader.testers)))}${leader.gta?.fps != null ? ` · ${pct(leader.gta.fps)} FPS` : ''}<br>${esc(t('ref', d.reference || '—'))}`
+      : '';
+    $('#hero-ticks').innerHTML = ticksHtml;
+    fill($('#hero-fill'), leader ? leader.lab.score : 0);
+
+    const lastCommit = [...d.ranked, ...d.waiting].map((b) => b.commit).filter(Boolean).sort((a, b) => ms(b.date) - ms(a.date))[0];
+    $('#stats').innerHTML = [
+      ['stat.lab', d.communityUpdated ? ago(d.communityUpdated) : '—', d.communityUpdated],
+      ['stat.tracker', d.trackerUpdated ? ago(d.trackerUpdated) : '—', d.trackerUpdated],
+      ['stat.commit', lastCommit ? ago(lastCommit.date) : '—', lastCommit && lastCommit.date],
+      ['stat.testers', d.totals ? `${fmt(d.totals.testers)} / ${fmt(d.totals.reports)}` : '—'],
+    ].map(([k, v, ts]) => `<div class="stat"${ts ? ` title="${esc(clock(ts))}"` : ''}><span>${esc(t(k))}</span><b>${esc(v)}</b></div>`).join('');
+
+    // Blocking error: the data can no longer be read, or there is nothing to show at all.
+    const noData = !d.ranked.length && !d.waiting.length;
+    const fatal = d.fault
+      ? { title: t('fatal.data'), msg: msg(d.fault.msg || d.fault), since: d.fault.since, hint: t('fatal.dataHint') }
+      : noData && d.error && !d.busy
+        ? { title: t('fatal.net'), msg: msg(d.error), hint: t('fatal.netHint') }
+        : null;
+    document.body.classList.toggle('fatal', !!fatal);
+    $('#fatal').hidden = !fatal;
+    if (fatal) {
+      $('#fatal-title').textContent = fatal.title;
+      $('#fatal-msg').textContent = fatal.msg;
+      $('#fatal-hint').textContent = fatal.hint;
+      $('#fatal-since').textContent = [
+        fatal.since && t('fatal.since', ago(fatal.since), clock(fatal.since)),
+        d.nextAt && t('fatal.next', hhmm(d.nextAt)),
+      ].filter(Boolean).join(' ');
+    }
+    const blocked = d.config?.notify && d.toastsBlocked;
+    $('#alerts').innerHTML = (blocked
+      ? `<div class="alert warn"><span>${esc(t(d.toastsBlocked === 'app' ? 'alert.notifApp' : 'alert.notifAll'))}</span><button class="btn" type="button" data-act="open-notif-settings">${esc(t('alert.openWin'))}</button></div>`
+      : '')
+      + (d.error && !fatal ? `<div class="alert stale">${esc(t('alert.offline', msg(d.error), clock(d.okAt), ago(d.okAt), hhmm(d.nextAt)))}</div>` : '')
+      + [d.warning, d.githubError].filter(Boolean).map((m) => `<div class="alert">${esc(msg(m))}</div>`).join('');
+    $('#about-version').textContent = d.version ? t('version', d.version) : '';
+
+    let list = [...d.ranked];
+    if (view === 'fav') list = list.filter((b) => isFav(b.id));
+    if (sort === 'commit') list.sort((a, b) => (ms(b.commit?.date) || 0) - (ms(a.commit?.date) || 0));
+    $('#race').innerHTML = list.length ? list.map(card).join('') : `<li class="empty">${esc(t(view === 'fav' ? 'fav.none' : 'race.empty'))}</li>`;
+    $$('#race .effort').forEach((li) => {
+      const b = list.find((x) => x.id === li.dataset.id);
+      const prev = seen.get(b.id);
+      if (prev != null && prev !== b.lab.score) li.classList.add('flash');
+      seen.set(b.id, b.lab.score);
+    });
+    $$('#race .bar-fill').forEach((el) => fill(el, +el.dataset.w));
+
+    $('#waiting').innerHTML = d.waiting.length
+      ? d.waiting.map((b) => `<li class="hud"><b>${ghUrl(b) ? `<a href="${esc(ghUrl(b))}">${esc(b.name || b.id)}</a>` : esc(b.name || b.id)} ${favBtn(b)}</b>
+          <div class="meter"><i style="width:${Math.min(100, (b.testers || 0) / 25 * 100)}%"></i></div>
+          <span>${esc(t('waiting.count', fmt(b.testers || 0)))}</span>
+          <span>${b.commit ? `${t('commit.last', esc(ago(b.commit.date)))}${b.commit.message ? ` · ${esc(b.commit.message)}` : ''}` : esc(t(b.repo ? 'commit.unknown' : 'commit.noRepo'))}</span></li>`).join('')
+      : `<li class="empty">${esc(t('waiting.empty'))}</li>`;
+
+    $('#log').innerHTML = d.events.length
+      ? d.events.map((e) => `<li><time title="${esc(clock(e.t))}">${esc(ago(e.t))}</time><span class="k k-${esc(e.kind)}">${esc(I18N.en['kind.' + e.kind] ? t('kind.' + e.kind) : e.kind)}</span><span>${esc(msg(e))}</span></li>`).join('')
+      : `<li class="empty">${esc(t('log.empty'))}</li>`;
+    $('#data-dir').textContent = d.dataDir || '';
+  }
+
+  /* ---------- settings ---------- */
+  const form = $('#settings');
+  const fields = () => form.querySelectorAll('input[id], select[id]');
+  function tokenTexts(c) {
+    $('#token-state').textContent = t(c.has_token ? 's.tokenSaved' : 's.tokenNone');
+    $('#clear-token-row').hidden = !c.has_token;
+    $('#fav-count').textContent = t('s.favCount', (c.favorites || []).length);
+  }
+  function fillSettings() {
+    const c = data?.config || {};
+    fields().forEach((el) => {
+      if (el.id === 'github_token') { el.value = ''; return; }
+      if (el.id === 'clear_token') { el.checked = false; return; }
+      if (el.type === 'checkbox') el.checked = !!c[el.id];
+      else el.value = c[el.id] ?? '';
+    });
+    tokenTexts(c);
+    syncDeps();
+  }
+  function syncDeps() {
+    form.querySelectorAll('[data-dep]').forEach((row) => row.classList.toggle('disabled', !$('#' + row.dataset.dep).checked));
+  }
+  function readSettings() {
+    const out = {};
+    fields().forEach((el) => {
+      if (el.type === 'checkbox') out[el.id] = el.checked;
+      else if (el.type === 'number') { const n = Math.max(0, Number(el.value) || 0); out[el.id] = el.id === 'score_threshold' ? n : Math.round(n); }
+      else out[el.id] = el.value;
+    });
+    return out;
+  }
+  const openSettings = () => { fillSettings(); document.body.classList.add('open'); };
+  const closeSettings = () => { document.body.classList.remove('open'); render(); };
+  form.addEventListener('change', (e) => {
+    syncDeps();
+    // Display options preview live.
+    if (['glow', 'animations', 'compact', 'show_waiting'].includes(e.target.id)) applyDisplay({ ...data.config, ...readSettings() });
+  });
+  form.addEventListener('submit', (e) => e.preventDefault());
+  $('#open-settings').addEventListener('click', openSettings);
+  $('#close-settings').addEventListener('click', closeSettings);
+  $('#cancel-settings').addEventListener('click', closeSettings);
+  $('#scrim').addEventListener('click', closeSettings);
+  $('#save-settings').addEventListener('click', () => {
+    post('settings:' + JSON.stringify(readSettings()));
+    $('#github_token').value = '';
+    const s = $('#saved'); s.classList.add('show'); setTimeout(() => s.classList.remove('show'), 1800);
+  });
+  $('#test-toast').addEventListener('click', () => {
+    const r = $('#toast-res'); r.className = 'toast-res'; r.textContent = t('s.testSending');
+    post('test-toast');
+  });
+  $('#open-data').addEventListener('click', () => post('open-data'));
+  $('#reset-history').addEventListener('click', () => { if (confirm(t('s.confirmHistory'))) post('reset-history'); });
+  $('#reset-settings').addEventListener('click', () => { if (confirm(t('s.confirmSettings'))) post('reset-settings'); });
+  $('#quit').addEventListener('click', () => post('quit'));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSettings(); });
+
+  /* ---------- main ---------- */
+  window.pw = {
+    toastResult(ok, err) {
+      const r = $('#toast-res');
+      r.className = 'toast-res ' + (ok ? 'ok' : 'err');
+      r.textContent = ok ? t('s.testOk') : t('s.testErr', err);
+    },
+    update(d) {
+      data = d;
+      render();
+      if (document.body.classList.contains('open')) tokenTexts(d.config);
+    },
+  };
+
+  $('#refresh').addEventListener('click', () => post('refresh'));
+  const chipGroup = (sel, attr, set) => $(sel).addEventListener('click', (e) => {
+    const b = e.target.closest(`[data-${attr}]`);
+    if (!b) return;
+    set(b.dataset[attr]);
+    $$(`${sel} .chip`).forEach((c) => c.classList.toggle('is-on', c === b));
+    render();
+  });
+  chipGroup('#sort', 'sort', (v) => { sort = v; });
+  chipGroup('#view', 'view', (v) => { view = v; });
+  document.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]');
+    if (act) { post(act.dataset.act); return; }
+    const f = e.target.closest('[data-fav]');
+    if (f) { e.preventDefault(); post('fav:' + f.dataset.fav); return; }
+    // Links open in the default browser, not in the app window.
+    const a = e.target.closest('a[href]');
+    if (a) { e.preventDefault(); post('open:' + a.href); }
+  });
+  applyStatic();
+  setInterval(render, 30000);
+  post('ready');
+})();
+</script>
+</body>
+</html>

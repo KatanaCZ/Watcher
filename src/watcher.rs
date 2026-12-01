@@ -1,0 +1,836 @@
+//! Background worker: polls PortWatch data and GitHub, diffs against the last
+//! saved state, raises Windows toasts and hands a JSON payload to the UI.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+use std::collections::HashMap;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use crate::i18n::{self, Msg};
+
+const BASE: &str = "https://portwatch-vi.xyz/data/";
+
+/// Data URL, overridable with WATCHER_DATA_BASE (for testing error screens).
+fn base() -> String {
+    std::env::var("WATCHER_DATA_BASE").unwrap_or_else(|_| BASE.to_string())
+}
+const UA: &str = "portwatch-watcher/0.2";
+/// Testers a build needs in one ray-tracing mode before that mode is ranked (site: LAB_MIN_TESTERS).
+const MIN_TESTERS: f64 = 25.0;
+const MAX_EVENTS: usize = 80;
+/// Smallest score move that is logged (notifications use `score_threshold`).
+const LOG_SCORE_DELTA: f64 = 0.05;
+/// How long a rank/score move stays visible in the UI.
+const MOVE_TTL: u64 = 24 * 3600;
+
+pub enum Cmd {
+    Refresh,
+    ConfigChanged,
+    ResetHistory,
+}
+
+pub fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+pub fn data_dir() -> PathBuf {
+    let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+    let dir = base.join("PortWatchWatcher");
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
+// ---------- config ----------
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(default)]
+pub struct Config {
+    // checks
+    pub interval_min: u64,
+    pub github_enabled: bool,
+    pub github_interval_min: u64,
+    pub github_token: Option<String>,
+    // notifications
+    pub notify: bool,
+    pub notify_rank: bool,
+    pub notify_score: bool,
+    pub score_threshold: f64,
+    pub notify_new: bool,
+    pub notify_left: bool,
+    pub notify_commits: bool,
+    pub notify_every_update: bool,
+    pub top_n: usize,
+    pub favorites_only: bool,
+    pub favorites: Vec<String>,
+    /// "" = silent, else Default / IM / Mail / Reminder / SMS.
+    pub sound: String,
+    /// Toasts stay on screen until dismissed.
+    pub persistent: bool,
+    // window
+    pub autostart: bool,
+    pub start_minimized: bool,
+    pub close_to_tray: bool,
+    // display
+    pub compact: bool,
+    pub animations: bool,
+    pub glow: bool,
+    pub show_waiting: bool,
+    /// "auto" (Windows language), "en" or "fr".
+    pub language: String,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            interval_min: 15,
+            github_enabled: true,
+            github_interval_min: 30,
+            github_token: None,
+            notify: true,
+            notify_rank: true,
+            notify_score: true,
+            score_threshold: 0.1,
+            notify_new: true,
+            notify_left: true,
+            notify_commits: true,
+            notify_every_update: false,
+            top_n: 0,
+            favorites_only: false,
+            favorites: Vec::new(),
+            sound: "Default".into(),
+            persistent: false,
+            autostart: false,
+            start_minimized: false,
+            close_to_tray: true,
+            compact: false,
+            animations: true,
+            glow: true,
+            show_waiting: true,
+            language: "auto".into(),
+        }
+    }
+}
+
+impl Config {
+    fn path() -> PathBuf {
+        data_dir().join("config.json")
+    }
+    pub fn load() -> Self {
+        let Ok(raw) = fs::read_to_string(Self::path()) else {
+            let c = Config::default();
+            c.save();
+            return c;
+        };
+        // Notepad and PowerShell may add a UTF-8 BOM, which serde_json rejects.
+        match serde_json::from_str::<Config>(raw.trim_start_matches('\u{feff}')) {
+            Ok(c) => c.sanitized(),
+            Err(e) => {
+                // Keep the broken file for the user instead of silently overwriting it.
+                log_line(&format!("config.json unreadable ({e}), saved as config.bad.json, using defaults"));
+                let _ = fs::rename(Self::path(), data_dir().join("config.bad.json"));
+                let c = Config::default();
+                c.save();
+                c
+            }
+        }
+    }
+    pub fn save(&self) {
+        let _ = fs::write(Self::path(), serde_json::to_string_pretty(self).unwrap_or_default());
+    }
+    /// Clamp values the UI or a hand edit could set out of range.
+    pub fn sanitized(mut self) -> Self {
+        self.interval_min = self.interval_min.clamp(1, 1440);
+        self.github_interval_min = self.github_interval_min.clamp(5, 1440);
+        self.score_threshold = if self.score_threshold.is_finite() { self.score_threshold.clamp(0.0, 100.0) } else { 0.1 };
+        self.top_n = self.top_n.min(100);
+        if !["", "Default", "IM", "Mail", "Reminder", "SMS"].contains(&self.sound.as_str()) {
+            self.sound = "Default".into();
+        }
+        self.github_token = self.github_token.map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
+        if !["auto", "en", "fr"].contains(&self.language.as_str()) {
+            self.language = "auto".into();
+        }
+        self.favorites.sort();
+        self.favorites.dedup();
+        self
+    }
+    /// The config as the UI sees it: the token never leaves the process.
+    pub fn public(&self) -> Value {
+        let mut v = serde_json::to_value(self).unwrap_or(Value::Null);
+        if let Some(o) = v.as_object_mut() {
+            o.remove("github_token");
+            o.insert("has_token".into(), json!(self.github_token.is_some()));
+        }
+        v
+    }
+}
+
+pub type SharedConfig = Arc<Mutex<Config>>;
+
+// ---------- persisted state ----------
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Commit {
+    sha: String,
+    date: String,
+    message: String,
+    url: String,
+    etag: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy)]
+struct Rank {
+    rank: usize,
+    score: f64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Move {
+    prev_rank: Option<usize>,
+    prev_score: Option<f64>,
+    at: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Ev {
+    t: u64,
+    kind: String,
+    text: String,
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    code: Option<String>,
+    #[serde(default)]
+    args: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Fault {
+    #[serde(default)]
+    msg: Msg,
+    since: u64,
+}
+
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
+struct Saved {
+    community_etag: Option<String>,
+    community: Option<Value>,
+    tracker_etag: Option<String>,
+    tracker_updated: Option<String>,
+    /// lowercase repo -> stats.pushedAt from tracker.json (fallback when GitHub is not checked yet).
+    pushed: HashMap<String, String>,
+    commits: HashMap<String, Commit>,
+    ranks: HashMap<String, Rank>,
+    moves: HashMap<String, Move>,
+    events: Vec<Ev>,
+    checked_at: u64,
+    github_at: u64,
+    github_msg: Option<Msg>,
+    error_msg: Option<Msg>,
+    /// Blocking problem: the site's data can no longer be read (format changed, file gone, access refused).
+    fault: Option<Fault>,
+    /// Non-blocking problem (tracker.json unreadable).
+    warning_msg: Option<Msg>,
+    /// Last successful read of the site's data.
+    ok_at: u64,
+}
+
+impl Saved {
+    fn path() -> PathBuf {
+        data_dir().join("state.json")
+    }
+    fn load() -> Self {
+        fs::read_to_string(Self::path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    }
+    fn save(&self) {
+        if let Ok(s) = serde_json::to_string(self) {
+            let tmp = Self::path().with_extension("tmp");
+            if fs::write(&tmp, s).is_ok() {
+                let _ = fs::rename(&tmp, Self::path());
+            }
+        }
+    }
+    fn log(&mut self, kind: &str, id: Option<&str>, msg: Msg) {
+        self.events.insert(0, Ev { t: now(), kind: kind.into(), text: msg.text, id: id.map(String::from), code: Some(msg.code), args: msg.args });
+        self.events.truncate(MAX_EVENTS);
+    }
+}
+
+// ---------- HTTP ----------
+
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(30))).build().into()
+}
+
+/// GET with If-None-Match. Ok(None) on 304.
+fn get(agent: &ureq::Agent, url: &str, etag: Option<&str>, token: Option<&str>) -> Result<Option<(String, Option<String>)>, String> {
+    let mut req = agent.get(url).header("User-Agent", UA);
+    if let Some(e) = etag {
+        req = req.header("If-None-Match", e);
+    }
+    if url.starts_with("https://api.github.com/") {
+        req = req.header("Accept", "application/vnd.github+json");
+        if let Some(t) = token {
+            req = req.header("Authorization", &format!("Bearer {t}"));
+        }
+    }
+    let mut resp = match req.call() {
+        Ok(r) => r,
+        Err(ureq::Error::StatusCode(code)) => return Err(format!("HTTP {code}")),
+        Err(e) => return Err(e.to_string()),
+    };
+    if resp.status().as_u16() == 304 {
+        return Ok(None);
+    }
+    let et = resp.headers().get("etag").and_then(|v| v.to_str().ok()).map(String::from);
+    let body = resp.body_mut().with_config().limit(32 * 1024 * 1024).read_to_string().map_err(|e| e.to_string())?;
+    Ok(Some((body, et)))
+}
+
+fn valid_repo(r: &str) -> bool {
+    let mut parts = r.split('/');
+    let ok = |p: Option<&str>| p.is_some_and(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)));
+    ok(parts.next()) && ok(parts.next()) && parts.next().is_none()
+}
+
+// ---------- ranking (mirrors the site's labViews('')) ----------
+
+fn f(v: &Value) -> Option<f64> {
+    v.as_f64().filter(|x| x.is_finite())
+}
+
+/// One build in one RT mode, or None when that mode has no testers.
+fn mode_view(id: &str, b: &Value, mode: &str) -> Option<Value> {
+    let m = b.get("modes").and_then(|m| m.get(mode));
+    let mut v = b.as_object()?.clone();
+    v.insert("id".into(), json!(id));
+    v.remove("modes");
+    if b.get("rt").and_then(Value::as_str) == Some(mode) {
+        let t = m.and_then(|m| f(&m["testers"])).or_else(|| f(&b["testers"])).unwrap_or(0.0);
+        v.insert("testers".into(), json!(t));
+    } else {
+        let m = m?;
+        let t = f(&m["testers"]).unwrap_or(0.0);
+        if t <= 0.0 {
+            return None;
+        }
+        if m.get("lab").is_some() {
+            for (k, val) in m.as_object()? {
+                v.insert(k.clone(), val.clone());
+            }
+        } else {
+            let score = f(&m["score"])?;
+            v.insert("short".into(), json!(true));
+            v.insert("withEvidence".into(), Value::Null);
+            v.insert("gta".into(), json!({ "fps": m["fps"], "render": m["render"] }));
+            v.insert("lab".into(), json!({ "score": score, "reached": if score >= 30.0 { json!("playable") } else { Value::Null } }));
+        }
+        v.insert("testers".into(), json!(t));
+        v.insert("rt".into(), json!(mode));
+    }
+    f(&v.get("lab")?["score"])?;
+    Some(Value::Object(v))
+}
+
+fn score_of(v: &Value) -> f64 {
+    f(&v["lab"]["score"]).unwrap_or(0.0)
+}
+fn testers_of(v: &Value) -> f64 {
+    f(&v["testers"]).unwrap_or(0.0)
+}
+fn id_of(v: &Value) -> String {
+    v["id"].as_str().unwrap_or_default().to_string()
+}
+fn name_of(v: &Value) -> String {
+    v["name"].as_str().or(v["id"].as_str()).unwrap_or("?").to_string()
+}
+fn repo_of(v: &Value) -> Option<String> {
+    v["repo"].as_str().filter(|r| valid_repo(r)).map(String::from)
+}
+
+fn rank_builds(c: &Value) -> (Vec<Value>, Vec<Value>) {
+    let mut ranked = Vec::new();
+    let mut waiting = Vec::new();
+    let Some(builds) = c.get("builds").and_then(Value::as_object) else { return (ranked, waiting) };
+    let by_score = |a: &Value, b: &Value| score_of(b).total_cmp(&score_of(a)).then(testers_of(b).total_cmp(&testers_of(a)));
+    for (id, b) in builds {
+        if b.get("status").and_then(Value::as_str).unwrap_or("testing") != "testing" {
+            continue;
+        }
+        let views: Vec<Value> = ["on", "off"].iter().filter_map(|m| mode_view(id, b, m)).collect();
+        let mut enough: Vec<&Value> = views.iter().filter(|v| testers_of(v) >= MIN_TESTERS).collect();
+        enough.sort_by(|a, b| by_score(a, b));
+        if let Some(best) = enough.first() {
+            ranked.push((*best).clone());
+        } else {
+            let mut w = b.as_object().cloned().unwrap_or_default();
+            w.insert("id".into(), json!(id));
+            w.remove("modes");
+            w.insert("testers".into(), json!(views.iter().map(testers_of).fold(0.0, f64::max)));
+            waiting.push(Value::Object(w));
+        }
+    }
+    ranked.sort_by(by_score);
+    waiting.sort_by(|a, b| testers_of(b).total_cmp(&testers_of(a)));
+    (ranked, waiting)
+}
+
+// ---------- notifications ----------
+
+#[derive(PartialEq)]
+enum Kind {
+    Move,
+    New,
+    Left,
+    Commit,
+}
+
+/// One change, with what the notification filters need.
+struct Change {
+    id: String,
+    kind: Kind,
+    msg: Msg,
+    rank: Option<usize>,
+    prev_rank: Option<usize>,
+    rank_moved: bool,
+    score_delta: f64,
+}
+
+fn wanted(cfg: &Config, c: &Change) -> bool {
+    let by_kind = match c.kind {
+        Kind::Move => (c.rank_moved && cfg.notify_rank) || (cfg.notify_score && c.score_delta.abs() >= cfg.score_threshold.max(LOG_SCORE_DELTA)),
+        Kind::New => cfg.notify_new,
+        Kind::Left => cfg.notify_left,
+        Kind::Commit => cfg.notify_commits,
+    };
+    let fav = !cfg.favorites_only || cfg.favorites.contains(&c.id);
+    let best = match (c.rank, c.prev_rank) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    };
+    let top = cfg.top_n == 0 || best.is_some_and(|r| r <= cfg.top_n);
+    by_kind && fav && top
+}
+
+/// Appends one line to watcher.log in the data folder.
+pub fn log_line(msg: &str) {
+    use std::io::Write;
+    let path = data_dir().join("watcher.log");
+    // Keep the log small: start over past 256 KB.
+    if fs::metadata(&path).map(|m| m.len() > 256 * 1024).unwrap_or(false) {
+        let _ = fs::remove_file(&path);
+    }
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "[{}] {msg}", now());
+    }
+}
+
+/// Our own AppUserModelID, registered under HKCU so toasts show "Watcher" and its icon.
+pub const APP_ID: &str = "PortWatch.Watcher";
+
+/// Called when the user clicks a toast (set by main to show the window).
+pub static ON_TOAST_CLICK: std::sync::OnceLock<Box<dyn Fn() + Send + Sync>> = std::sync::OnceLock::new();
+
+pub fn toast(cfg: &Config, title: &str, lines: &[String]) -> Result<(), String> {
+    use std::str::FromStr;
+    use tauri_winrt_notification::{Scenario, Sound, Toast};
+    if !cfg.notify || lines.is_empty() {
+        return Ok(());
+    }
+    let mut body: Vec<String> = lines.iter().take(4).cloned().collect();
+    if lines.len() > 4 {
+        body.push(i18n::ta("toast.more", [lines.len() - 4]));
+    }
+    // First line as the main text, the rest below it.
+    let (first, rest) = body.split_first().map(|(f, r)| (f.clone(), r.join("\n"))).unwrap_or_default();
+    let mut t = Toast::new(APP_ID)
+        .title(title)
+        .text1(&first)
+        .sound(if cfg.sound.is_empty() { None } else { Sound::from_str(&cfg.sound).ok() })
+        .on_activated(|_| {
+            if let Some(f) = ON_TOAST_CLICK.get() {
+                f();
+            }
+            Ok(())
+        });
+    if !rest.is_empty() {
+        t = t.text2(&rest);
+    }
+    // No picture in the body: text only. The small header icon comes from the registered app id.
+    if cfg.persistent {
+        t = t.scenario(Scenario::Reminder);
+    }
+    let r = t.show().map_err(|e| e.to_string());
+    match &r {
+        Ok(()) => log_line(&format!("toast ok: {title}")),
+        Err(e) => log_line(&format!("toast error: {title}: {e}")),
+    }
+    r
+}
+
+fn toast_changes(cfg: &Config, title: &str, changes: &[Change]) {
+    let lines: Vec<String> = changes.iter().filter(|c| wanted(cfg, c)).map(|c| c.msg.text.clone()).collect();
+    let _ = toast(cfg, title, &lines);
+}
+
+fn pct(x: f64) -> String {
+    let s = format!("{:.1}", x);
+    s.trim_end_matches(".0").to_string()
+}
+
+// ---------- one check ----------
+
+/// What went wrong during a check.
+enum Failure {
+    /// Temporary: offline, timeout, server error. The last data stays on screen.
+    Network(Msg),
+    /// Blocking: the data can no longer be read. Nothing is shown until it is fixed.
+    Format(Msg),
+}
+
+fn classify(file: &str, e: String) -> Failure {
+    match e.strip_prefix("HTTP ").and_then(|c| c.parse::<u16>().ok()) {
+        Some(code @ (404 | 410)) => Failure::Format(Msg::new("err.notfound", [file.to_string(), code.to_string()])),
+        Some(code @ (401 | 403)) => Failure::Format(Msg::new("err.forbidden", [file.to_string(), code.to_string()])),
+        Some(code) => Failure::Network(Msg::new("err.server", [code])),
+        None => Failure::Network(Msg::new("err.unreachable", [e])),
+    }
+}
+
+/// Checks that community.json still has the shape Watcher reads.
+fn validate_community(c: &Value) -> Result<(), Msg> {
+    let builds = c
+        .get("builds")
+        .and_then(Value::as_object)
+        .filter(|b| !b.is_empty())
+        .ok_or_else(|| Msg::plain("err.nobuilds"))?;
+    let scored = builds
+        .values()
+        .filter(|b| f(&b["lab"]["score"]).is_some() || b["modes"].as_object().is_some_and(|m| m.values().any(|m| f(&m["score"]).is_some())))
+        .count();
+    if scored == 0 {
+        return Err(Msg::plain("err.noscore"));
+    }
+    let (ranked, waiting) = rank_builds(c);
+    if ranked.is_empty() && waiting.is_empty() {
+        return Err(Msg::plain("err.nousable"));
+    }
+    Ok(())
+}
+
+fn check_data(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) -> Result<(), Failure> {
+    // community.json: the race. Nothing is saved (not even the ETag) until it validates.
+    let fetched = get(agent, &format!("{}community.json", base()), st.community_etag.as_deref(), None).map_err(|e| classify("community.json", e))?;
+    if let Some((body, etag)) = fetched {
+        let new: Value = serde_json::from_str(&body).map_err(|e| Failure::Format(Msg::new("err.json", ["community.json".to_string(), e.to_string()])))?;
+        validate_community(&new).map_err(Failure::Format)?;
+        let old_updated = st.community.as_ref().and_then(|c| c["updated"].as_str().map(String::from));
+        let new_updated = new["updated"].as_str().map(String::from);
+        st.community_etag = etag;
+        let first_run = st.ranks.is_empty();
+        let (ranked, _) = rank_builds(&new);
+        // Half the race gone at once is almost always a data problem, not real news: no toasts.
+        let mass_change = st.ranks.len() >= 4 && ranked.len() * 2 < st.ranks.len();
+        let mut changes = Vec::new();
+        let t = now();
+        let mut new_ranks = HashMap::new();
+        for (i, v) in ranked.iter().enumerate() {
+            let id = id_of(v);
+            let (rank, score) = (i + 1, score_of(v));
+            let name = name_of(v);
+            match st.ranks.get(&id).copied() {
+                None if !first_run => {
+                    changes.push(Change {
+                        id: id.clone(),
+                        kind: Kind::New,
+                        msg: Msg::new("rank.new", [name.clone(), rank.to_string(), pct(score)]),
+                        rank: Some(rank),
+                        prev_rank: None,
+                        rank_moved: true,
+                        score_delta: score,
+                    });
+                    st.moves.insert(id.clone(), Move { prev_rank: None, prev_score: None, at: t });
+                }
+                Some(p) if p.rank != rank || (p.score - score).abs() >= LOG_SCORE_DELTA => {
+                    let mut parts = Vec::new();
+                    if p.rank != rank {
+                        parts.push(format!("#{} → #{}", p.rank, rank));
+                    }
+                    if (p.score - score).abs() >= LOG_SCORE_DELTA {
+                        parts.push(format!("{}% → {}%", pct(p.score), pct(score)));
+                    }
+                    changes.push(Change {
+                        id: id.clone(),
+                        kind: Kind::Move,
+                        msg: Msg::new("rank.move", [name.clone(), parts.join(", ")]),
+                        rank: Some(rank),
+                        prev_rank: Some(p.rank),
+                        rank_moved: p.rank != rank,
+                        score_delta: score - p.score,
+                    });
+                    st.moves.insert(id.clone(), Move { prev_rank: Some(p.rank), prev_score: Some(p.score), at: t });
+                }
+                _ => {}
+            }
+            new_ranks.insert(id, Rank { rank, score });
+        }
+        if let Some(old) = &st.community {
+            let old_names: HashMap<String, String> = rank_builds(old).0.iter().map(|v| (id_of(v), name_of(v))).collect();
+            for (id, r) in &st.ranks {
+                if !new_ranks.contains_key(id) {
+                    let name = old_names.get(id).cloned().unwrap_or_else(|| id.clone());
+                    changes.push(Change {
+                        id: id.clone(),
+                        kind: Kind::Left,
+                        msg: Msg::new("rank.left", [name.clone(), r.rank.to_string()]),
+                        rank: None,
+                        prev_rank: Some(r.rank),
+                        rank_moved: true,
+                        score_delta: 0.0,
+                    });
+                }
+            }
+        }
+        for c in &changes {
+            st.log("rank", Some(&c.id), c.msg.clone());
+        }
+        if old_updated.is_some() && old_updated != new_updated {
+            st.log("update", None, Msg::plain("update.lab"));
+            if changes.is_empty() && cfg.notify_every_update {
+                let _ = toast(cfg, &i18n::t("toast.data"), &[i18n::t("toast.data.body")]);
+            }
+        }
+        if mass_change {
+            st.log("error", None, Msg::plain("mass"));
+            log_line(&format!("mass change: {} ranked builds before, {} now", st.ranks.len(), ranked.len()));
+        } else {
+            toast_changes(cfg, &i18n::t("toast.moved"), &changes);
+        }
+        st.ranks = new_ranks;
+        st.community = Some(new);
+    }
+
+    // tracker.json: hand-set data, refreshed ~every 3 h; used for its update time and pushedAt.
+    // A problem here is not blocking: only the push dates and the tracker time are lost.
+    let tr = match get(agent, &format!("{}tracker.json", base()), st.tracker_etag.as_deref(), None) {
+        Ok(Some((body, etag))) => match serde_json::from_str::<Value>(&body) {
+            Ok(tr) if tr["efforts"].is_array() => Some((tr, etag)),
+            _ => {
+                st.warning_msg = Some(Msg::plain("warn.tracker"));
+                None
+            }
+        },
+        Ok(None) => None,
+        Err(e) => {
+            if let Some(code) = e.strip_prefix("HTTP ").filter(|c| ["404", "410", "401", "403"].contains(c)) {
+                st.warning_msg = Some(Msg::new("warn.tracker_http", [code]));
+            }
+            None
+        }
+    };
+    if let Some((tr, etag)) = tr {
+        st.warning_msg = None;
+        st.tracker_etag = etag;
+        let upd = tr["updated"].as_str().map(String::from);
+        if st.tracker_updated.is_some() && st.tracker_updated != upd {
+            st.log("update", None, Msg::plain("update.tracker"));
+            if cfg.notify_every_update {
+                let _ = toast(cfg, &i18n::t("toast.site"), &[i18n::t("toast.site.body")]);
+            }
+        }
+        st.tracker_updated = upd;
+        st.pushed.clear();
+        for e in tr["efforts"].as_array().into_iter().flatten() {
+            if let (Some(r), Some(p)) = (e["repo"].as_str(), e["stats"]["pushedAt"].as_str()) {
+                st.pushed.insert(r.to_lowercase(), p.to_string());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
+    let Some(c) = st.community.clone() else { return };
+    let (ranked, waiting) = rank_builds(&c);
+    // (repo, build id, build name, rank)
+    let mut repos: Vec<(String, String, String, Option<usize>)> = Vec::new();
+    let entries = ranked.iter().enumerate().map(|(i, v)| (v, Some(i + 1))).chain(waiting.iter().map(|v| (v, None)));
+    for (v, rank) in entries {
+        if let Some(r) = repo_of(v) {
+            if !repos.iter().any(|(x, ..)| x.eq_ignore_ascii_case(&r)) {
+                repos.push((r, id_of(v), name_of(v), rank));
+            }
+        }
+    }
+    let mut news = Vec::new();
+    st.github_msg = None;
+    for (repo, id, name, rank) in repos {
+        let key = repo.to_lowercase();
+        let etag = st.commits.get(&key).and_then(|c| c.etag.clone());
+        let url = format!("https://api.github.com/repos/{repo}/commits?per_page=1");
+        match get(agent, &url, etag.as_deref(), cfg.github_token.as_deref()) {
+            Ok(None) => {}
+            Ok(Some((body, etag))) => {
+                let Ok(arr) = serde_json::from_str::<Value>(&body) else { continue };
+                let Some(c) = arr.get(0) else { continue };
+                let commit = Commit {
+                    sha: c["sha"].as_str().unwrap_or_default().to_string(),
+                    date: c["commit"]["committer"]["date"].as_str().or(c["commit"]["author"]["date"].as_str()).unwrap_or_default().to_string(),
+                    message: c["commit"]["message"].as_str().unwrap_or_default().lines().next().unwrap_or_default().to_string(),
+                    url: c["html_url"].as_str().unwrap_or_default().to_string(),
+                    etag,
+                };
+                if let Some(old) = st.commits.get(&key) {
+                    if old.sha != commit.sha {
+                        let msg = Msg::new("commit", [name.clone(), commit.message.clone()]);
+                        st.log("commit", Some(&id), msg.clone());
+                        news.push(Change { id: id.clone(), kind: Kind::Commit, msg, rank, prev_rank: None, rank_moved: false, score_delta: 0.0 });
+                    }
+                }
+                st.commits.insert(key, commit);
+            }
+            Err(e) => {
+                // 403/429 = rate limit: stop for this round.
+                if e.contains("403") || e.contains("429") {
+                    st.github_msg = Some(Msg::plain("gh.ratelimit"));
+                    break;
+                }
+                if e.contains("401") {
+                    st.github_msg = Some(Msg::plain("gh.badtoken"));
+                    break;
+                }
+                if !e.contains("404") && !e.contains("409") {
+                    st.github_msg = Some(Msg::new("gh.other", [e]));
+                }
+            }
+        }
+    }
+    st.github_at = now();
+    toast_changes(cfg, &i18n::t("toast.commit"), &news);
+}
+
+// ---------- payload for the UI ----------
+
+fn payload(cfg: &Config, st: &Saved, busy: bool) -> String {
+    let t = now();
+    let community = st.community.clone().unwrap_or(Value::Null);
+    let (ranked, waiting) = rank_builds(&community);
+    let decorate = |mut v: Value, rank: Option<usize>| -> Value {
+        let id = id_of(&v);
+        let o = v.as_object_mut().unwrap();
+        if let Some(r) = rank {
+            o.insert("rank".into(), json!(r));
+        }
+        if let Some(m) = st.moves.get(&id).filter(|m| t.saturating_sub(m.at) < MOVE_TTL) {
+            o.insert("move".into(), json!({ "prevRank": m.prev_rank, "prevScore": m.prev_score, "at": m.at }));
+        }
+        let repo = o.get("repo").and_then(Value::as_str).filter(|r| valid_repo(r)).map(str::to_lowercase);
+        if let Some(repo) = repo {
+            if let Some(c) = st.commits.get(&repo) {
+                o.insert("commit".into(), json!({ "date": c.date, "sha": c.sha, "message": c.message, "url": c.url, "src": "github" }));
+            } else if let Some(p) = st.pushed.get(&repo) {
+                o.insert("commit".into(), json!({ "date": p, "src": "tracker" }));
+            }
+        } else {
+            o.remove("repo");
+        }
+        v
+    };
+    let ranked: Vec<Value> = ranked.into_iter().enumerate().map(|(i, v)| decorate(v, Some(i + 1))).collect();
+    let waiting: Vec<Value> = waiting.into_iter().map(|v| decorate(v, None)).collect();
+    let mut out = Map::new();
+    out.insert("busy".into(), json!(busy));
+    out.insert("checkedAt".into(), json!(st.checked_at));
+    out.insert("nextAt".into(), json!(st.checked_at + cfg.interval_min * 60));
+    out.insert("githubAt".into(), json!(st.github_at));
+    out.insert("githubNextAt".into(), json!(if cfg.github_enabled { st.github_at + cfg.github_interval_min * 60 } else { 0 }));
+    out.insert("githubError".into(), json!(st.github_msg));
+    out.insert("error".into(), json!(st.error_msg));
+    out.insert("fault".into(), json!(st.fault));
+    out.insert("warning".into(), json!(st.warning_msg));
+    out.insert("lang".into(), json!(i18n::current().code()));
+    out.insert("okAt".into(), json!(st.ok_at));
+    out.insert("communityUpdated".into(), community["updated"].clone());
+    out.insert("trackerUpdated".into(), json!(st.tracker_updated));
+    out.insert("totals".into(), community["totals"].clone());
+    out.insert("reference".into(), community["reference"].clone());
+    out.insert("ranked".into(), json!(ranked));
+    out.insert("waiting".into(), json!(waiting));
+    out.insert("events".into(), json!(st.events));
+    out.insert("config".into(), cfg.public());
+    out.insert("dataDir".into(), json!(data_dir().to_string_lossy()));
+    out.insert("version".into(), json!(env!("CARGO_PKG_VERSION")));
+    out.insert("toastsBlocked".into(), json!(crate::win::toasts_blocked(APP_ID)));
+    Value::Object(out).to_string()
+}
+
+// ---------- loop ----------
+
+pub fn run(cfg: SharedConfig, send: impl Fn(String), rx: Receiver<Cmd>) {
+    let mut st = Saved::load();
+    let agent = agent();
+    let snapshot = || cfg.lock().map(|c| c.clone()).unwrap_or_default();
+    send(payload(&snapshot(), &st, true));
+    let mut fetch = true;
+    let mut forced = false;
+    loop {
+        let c = snapshot();
+        if fetch {
+            match check_data(&agent, &c, &mut st) {
+                Ok(()) => {
+                    if st.fault.take().is_some() {
+                        st.log("update", None, Msg::plain("update.recovered"));
+                        log_line("format fault cleared");
+                    }
+                    st.error_msg = None;
+                    st.ok_at = now();
+                }
+                Err(Failure::Network(m)) => st.error_msg = Some(m),
+                Err(Failure::Format(m)) => {
+                    st.error_msg = None;
+                    if st.fault.is_none() {
+                        log_line(&format!("format fault: {}", m.text));
+                        st.log("error", None, m.clone());
+                        let _ = toast(&c, &i18n::t("toast.fault"), &[m.text.clone(), i18n::t("toast.fault.body")]);
+                    }
+                    let since = st.fault.as_ref().map_or(now(), |f| f.since);
+                    st.fault = Some(Fault { msg: m, since });
+                }
+            }
+            st.checked_at = now();
+            let gh_due = now().saturating_sub(st.github_at) >= c.github_interval_min * 60;
+            // A manual refresh may re-check GitHub, but not more than once every 2 minutes.
+            let gh_forced = forced && now().saturating_sub(st.github_at) >= 120;
+            if c.github_enabled && st.fault.is_none() && (gh_due || gh_forced) {
+                send(payload(&c, &st, true));
+                check_github(&agent, &c, &mut st);
+            }
+            st.save();
+        }
+        send(payload(&c, &st, false));
+        let next = st.checked_at + c.interval_min * 60;
+        let wait = Duration::from_secs(next.saturating_sub(now()).max(1));
+        fetch = false;
+        forced = false;
+        match rx.recv_timeout(wait) {
+            Ok(Cmd::Refresh) => {
+                while matches!(rx.try_recv(), Ok(Cmd::Refresh)) {}
+                fetch = true;
+                forced = true;
+                send(payload(&c, &st, true));
+            }
+            Ok(Cmd::ConfigChanged) => {}
+            Ok(Cmd::ResetHistory) => {
+                st.events.clear();
+                st.moves.clear();
+                st.save();
+            }
+            Err(RecvTimeoutError::Timeout) => fetch = true,
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+    }
+}

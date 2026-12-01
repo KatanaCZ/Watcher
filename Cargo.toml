@@ -1,0 +1,29 @@
+[package]
+name = "portwatch-watcher"
+version = "1.0.0"
+description = "Watcher: suivi du classement PortWatch VI"
+edition = "2024"
+
+[[bin]]
+name = "Watcher"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tao = "0.38.0"
+tauri-winrt-notification = "0.8.1"
+tray-icon = "0.27.0"
+ureq = { version = "3.5.2", features = ["json"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_Security", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging", "Win32_Globalization"] }
+wry = "0.58.2"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[build-dependencies]
+winresource = "0.1.34"
