@@ -1,6 +1,6 @@
 [package]
 name = "portwatch-watcher"
-version = "1.3.2"
+version = "1.4.0"
 description = "Watcher: suivi des classements PortWatch VI et BuildWatch"
 edition = "2024"
 

@@ -317,12 +317,19 @@ struct Saved {
     gh_seen: HashMap<String, u64>,
     /// lowercase repo -> taken down (HTTP 451, usually DMCA) or gone (404 / 410). Re-checked once a day.
     gh_blocked: HashMap<String, Blocked>,
+    /// PortWatch tracker entries that are taken down, gone or have no public code (from tracker.json).
+    pw_gone: Vec<Value>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
 struct Blocked {
     code: u16,
     since: u64,
+    /// GitHub's page for the takedown notice (451 answers carry it).
+    #[serde(default)]
+    notice: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
 }
 
 /// How often a taken-down or missing repository is asked about again.
@@ -361,8 +368,19 @@ fn agent() -> ureq::Agent {
         // would be dropped on the way, and the anonymous request then hits the 60/h limit. Keep it, but only
         // when the redirect stays on the same host, so it is never sent anywhere else.
         .redirect_auth_headers(ureq::config::RedirectAuthHeaders::SameHost)
+        // Error answers come back as responses so their body can be read (see LAST_ERROR_BODY).
+        .http_status_as_error(false)
         .build()
         .into()
+}
+
+thread_local! {
+    /// Body of the last error answer on this thread (the worker): GitHub explains a 451 there.
+    static LAST_ERROR_BODY: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+fn last_error_body() -> String {
+    LAST_ERROR_BODY.with(|b| b.borrow().clone())
 }
 
 /// GET with If-None-Match. Ok(None) on 304.
@@ -382,8 +400,14 @@ fn get(agent: &ureq::Agent, url: &str, etag: Option<&str>, token: Option<&str>) 
         Err(ureq::Error::StatusCode(code)) => return Err(format!("HTTP {code}")),
         Err(e) => return Err(e.to_string()),
     };
-    if resp.status().as_u16() == 304 {
+    let status = resp.status().as_u16();
+    if status == 304 {
         return Ok(None);
+    }
+    if status >= 400 {
+        let body = resp.body_mut().with_config().limit(64 * 1024).read_to_string().unwrap_or_default();
+        LAST_ERROR_BODY.with(|b| *b.borrow_mut() = body);
+        return Err(format!("HTTP {status}"));
     }
     let et = resp.headers().get("etag").and_then(|v| v.to_str().ok()).map(String::from);
     let body = resp.body_mut().with_config().limit(32 * 1024 * 1024).read_to_string().map_err(|e| e.to_string())?;
@@ -829,6 +853,19 @@ fn check_data(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) -> Result<(), F
             }
         }
         st.tracker_updated = upd;
+        st.pw_gone = tr["efforts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|e| !e["nuked"].is_null() || e["stats"]["missing"].as_bool() == Some(true) || e["repo"].as_str().is_none())
+            .map(|e| {
+                json!({
+                    "id": e["id"], "name": e["name"], "repo": e["repo"], "tier": e["tier"],
+                    "at": e["nuked"]["at"], "note": e["nuked"]["note"],
+                    "missing": e["stats"]["missing"].as_bool() == Some(true),
+                })
+            })
+            .collect();
         st.pushed.clear();
         for e in tr["efforts"].as_array().into_iter().flatten() {
             if let (Some(r), Some(p)) = (e["repo"].as_str(), e["stats"]["pushedAt"].as_str()) {
@@ -1066,7 +1103,13 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
     let t0 = now();
     repos.retain(|r| {
         let key = r.repo.to_lowercase();
-        !st.gh_blocked.contains_key(&key) || t0.saturating_sub(st.gh_seen.get(&key).copied().unwrap_or(0)) >= BLOCKED_RECHECK
+        let age = t0.saturating_sub(st.gh_seen.get(&key).copied().unwrap_or(0));
+        match st.gh_blocked.get(&key) {
+            None => true,
+            // A takedown seen before notices were kept: ask again after an hour to get the notice link.
+            Some(b) if b.code == 451 && b.notice.is_none() => age >= 3600,
+            Some(_) => age >= BLOCKED_RECHECK,
+        }
     });
     repos.sort_by_key(|r| st.gh_seen.get(&r.repo.to_lowercase()).copied().unwrap_or(0));
     repos.truncate(budget);
@@ -1121,6 +1164,14 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
                 let code = e.strip_prefix("HTTP ").and_then(|c| c.parse::<u16>().ok());
                 match code {
                     Some(c @ (451 | 404 | 410)) => {
+                        // Already known: fill in the takedown notice if an older version didn't keep it.
+                        if let Some(b) = st.gh_blocked.get_mut(&key) {
+                            if b.notice.is_none() {
+                                let body: Value = serde_json::from_str(&last_error_body()).unwrap_or(Value::Null);
+                                b.notice = body["block"]["html_url"].as_str().filter(|u| u.starts_with("https://github.com/")).map(String::from);
+                                b.reason = body["block"]["reason"].as_str().map(String::from);
+                            }
+                        }
                         if !st.gh_blocked.contains_key(&key) {
                             let msg = if c == 451 { Msg::new("repo.blocked", [name.clone()]) } else { Msg::new("repo.gone", [name.clone(), c.to_string()]) };
                             st.log_src("", "error", Some(&id), msg.clone());
@@ -1128,7 +1179,16 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
                             if st.commits.contains_key(&key) {
                                 news.push(Change { srcs: srcs.clone(), id: id.clone(), kind: Kind::Commit, msg, rank, prev_rank: None, rank_moved: false, score_delta: 0.0 });
                             }
-                            st.gh_blocked.insert(key.clone(), Blocked { code: c, since: now() });
+                            let body: Value = serde_json::from_str(&last_error_body()).unwrap_or(Value::Null);
+                            st.gh_blocked.insert(
+                                key.clone(),
+                                Blocked {
+                                    code: c,
+                                    since: now(),
+                                    notice: body["block"]["html_url"].as_str().filter(|u| u.starts_with("https://github.com/")).map(String::from),
+                                    reason: body["block"]["reason"].as_str().map(String::from),
+                                },
+                            );
                         }
                     }
                     Some(409) => {} // empty repository
@@ -1486,6 +1546,118 @@ fn mark_blocked(st: &Saved, repo: Option<&str>, o: &mut Map<String, Value>) {
     }
 }
 
+/// Every repository that can't be reached, merged from what Watcher saw on GitHub, what PortWatch's
+/// tracker says, and builds with no public code. Newest first.
+fn unavailable(st: &Saved) -> Value {
+    let mut out: Vec<Map<String, Value>> = Vec::new();
+    let find = |out: &mut Vec<Map<String, Value>>, repo: Option<&str>, name: &str| -> usize {
+        let key = repo.map(str::to_lowercase);
+        let i = out.iter().position(|o| match (&key, o.get("repo").and_then(Value::as_str)) {
+            (Some(k), Some(r)) => r.to_lowercase() == *k,
+            (None, _) => o.get("repo").is_none_or(Value::is_null) && o.get("name").and_then(Value::as_str).is_some_and(|n| n.eq_ignore_ascii_case(name)),
+            _ => false,
+        });
+        match i {
+            Some(i) => i,
+            None => {
+                let mut o = Map::new();
+                o.insert("repo".into(), json!(repo));
+                o.insert("name".into(), json!(name));
+                o.insert("sites".into(), json!([]));
+                out.push(o);
+                out.len() - 1
+            }
+        }
+    };
+    let add_site = |o: &mut Map<String, Value>, site: &str| {
+        if let Some(a) = o.get_mut("sites").and_then(Value::as_array_mut) {
+            if !a.iter().any(|x| x == site) {
+                a.push(json!(site));
+            }
+        }
+    };
+    // Names and sites of the builds Watcher follows, by repository.
+    // (lowercase repo, build name, site, repo as the site writes it)
+    let mut followed: Vec<(String, String, &str, String)> = Vec::new();
+    if let Some(c) = st.community.as_ref() {
+        let (r, w) = rank_builds(c);
+        for v in r.iter().chain(w.iter()) {
+            if let Some(repo) = repo_of(v) {
+                followed.push((repo.to_lowercase(), name_of(v), "pw", repo.clone()));
+            }
+        }
+    }
+    if let Some(d) = st.bw.data.as_ref() {
+        for v in bw_ranked(d) {
+            match v["repo"].as_str() {
+                Some(repo) => followed.push((repo.to_lowercase(), v["name"].as_str().unwrap_or("?").to_string(), "bw", repo.to_string())),
+                None => {
+                    // BuildWatch build with no public repository.
+                    let name = v["name"].as_str().unwrap_or("?");
+                    let i = find(&mut out, None, name);
+                    add_site(&mut out[i], "bw");
+                    out[i].entry("kind").or_insert(json!("private"));
+                }
+            }
+        }
+    }
+    // 1. What Watcher saw on GitHub.
+    for (repo, b) in &st.gh_blocked {
+        let known = followed.iter().find(|(r, ..)| r == repo);
+        let name = known.map(|(_, n, ..)| n.clone()).unwrap_or_else(|| repo.clone());
+        let shown = known.map(|(.., orig)| orig.as_str()).unwrap_or(repo);
+        let i = find(&mut out, Some(shown), &name);
+        let o = &mut out[i];
+        o.insert("code".into(), json!(b.code));
+        o.insert("since".into(), json!(b.since));
+        o.insert("notice".into(), json!(b.notice));
+        o.insert("kind".into(), json!(if b.code == 451 { "dmca" } else { "removed" }));
+        if let Some(c) = st.commits.get(repo) {
+            o.insert("lastCommit".into(), json!(c.date));
+        }
+        for (r, _, site, _) in &followed {
+            if r == repo {
+                add_site(o, site);
+            }
+        }
+    }
+    // 2. What PortWatch's tracker says (also projects outside the race).
+    for e in &st.pw_gone {
+        let repo = e["repo"].as_str();
+        let name = e["name"].as_str().unwrap_or("?");
+        let i = find(&mut out, repo, name);
+        let o = &mut out[i];
+        let note = e["note"].as_str().unwrap_or("");
+        if !note.is_empty() {
+            o.insert("note".into(), json!(note));
+        }
+        if let Some(at) = e["at"].as_str() {
+            o.insert("at".into(), json!(at));
+        }
+        add_site(o, if e["tier"].as_str() == Some("watchlist") { "pw-watch" } else { "pw-tracker" });
+        if !o.contains_key("kind") {
+            let kind = if note.contains("DMCA") && !note.contains("No DMCA") {
+                "dmca"
+            } else if note.contains("Terms of Service") {
+                "tos"
+            } else if repo.is_none() && note.is_empty() {
+                "private"
+            } else {
+                "removed"
+            };
+            o.insert("kind".into(), json!(kind));
+        }
+    }
+    // Newest first: detection time, else the tracker's date.
+    let when = |o: &Map<String, Value>| -> String {
+        o.get("at").and_then(Value::as_str).map(String::from).unwrap_or_else(|| {
+            o.get("since").and_then(Value::as_u64).map(|t| format!("{}", t / 86400)).unwrap_or_default()
+        })
+    };
+    out.sort_by(|a, b| when(b).cmp(&when(a)).then_with(|| a.get("name").and_then(Value::as_str).cmp(&b.get("name").and_then(Value::as_str))));
+    json!(out)
+}
+
 fn hist_of(st: &Saved, key: &str) -> Value {
     json!(st.hist.get(key).cloned().unwrap_or_default())
 }
@@ -1570,6 +1742,7 @@ fn payload(cfg: &Config, st: &Saved, busy: bool) -> String {
     out.insert("toastsBlocked".into(), json!(crate::win::toasts_blocked(APP_ID)));
     out.insert("bw".into(), bw_payload(st, t));
     out.insert("wt".into(), wt_payload(st, cfg, t));
+    out.insert("unavailable".into(), unavailable(st));
     Value::Object(out).to_string()
 }
 
@@ -1619,6 +1792,10 @@ fn bw_payload(st: &Saved, t: u64) -> Value {
 
 pub fn run(cfg: SharedConfig, send: impl Fn(String), rx: Receiver<Cmd>) {
     let mut st = Saved::load();
+    // The removed / private list comes from tracker.json: read it in full once if it isn't known yet.
+    if st.pw_gone.is_empty() {
+        st.tracker_etag = None;
+    }
     // Older versions showed a taken-down repository (HTTP 451 / 404 / 410) as a GitHub error banner.
     if st.github_msg.as_ref().is_some_and(|m| m.code == "gh.other" && m.args.iter().any(|a| ["HTTP 451", "HTTP 404", "HTTP 410"].contains(&a.as_str()))) {
         st.github_msg = None;

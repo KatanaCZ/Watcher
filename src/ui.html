@@ -244,8 +244,8 @@ footer { margin: 56px 0 30px; color: var(--faint); font-size: 12px; display: fle
 /* settings drawer */
 .scrim { position: fixed; inset: 0; background: rgba(2, 4, 8, .6); backdrop-filter: blur(3px); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .25s; }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); z-index: 41; background: linear-gradient(180deg, var(--drawer-top, rgba(10, 18, 30, .98)), rgba(5, 9, 15, .98)); border-left: 1px solid var(--line-2); box-shadow: -20px 0 60px rgba(0, 0, 0, .6), var(--glow-c); transform: translateX(105%); transition: transform .3s cubic-bezier(.2, .85, .2, 1); display: flex; flex-direction: column; }
-.open .scrim { opacity: 1; pointer-events: auto; }
-.open .drawer { transform: none; }
+.open .scrim, .open-u .scrim { opacity: 1; pointer-events: auto; }
+.open #drawer, .open-u #udrawer { transform: none; }
 .drawer-head { display: flex; align-items: center; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--line); }
 .drawer-head h2 { font-family: var(--display); font-size: 22px; margin: 0; font-weight: 700; }
 .drawer-body { flex: 1; overflow-y: auto; padding: 6px 22px 22px; }
@@ -329,6 +329,31 @@ select option { background: #0a1220; }
 body.compact .meas, body.compact .tiers { display: none; }
 @media (max-width: 860px) { .recs { grid-template-columns: 1fr; } .meas { grid-template-columns: repeat(3, 1fr); } }
 
+/* Unavailable repositories: nav button and panel */
+.icon-btn.ubtn { position: relative; }
+.icon-btn .count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--red); color: #fff; font: 700 11px/18px var(--body); text-align: center; box-shadow: 0 0 10px rgba(255, 77, 109, .6); }
+#udrawer { width: min(620px, 100vw); }
+.u-intro { color: var(--muted); font-size: 13px; margin: 14px 0 12px; }
+.u-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.u-item { border: 1px solid var(--line); border-left: 3px solid var(--red); background: var(--panel-2); padding: 12px 14px; border-radius: 4px; }
+.u-item.k-tos { border-left-color: var(--gold); }
+.u-item.k-removed { border-left-color: var(--muted); }
+.u-item.k-private { border-left-color: var(--violet); }
+.u-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.u-head b { font-family: var(--display); font-size: 16px; }
+.u-head .spacer { flex: 1; }
+.u-head time { font: 12px var(--mono); color: var(--faint); }
+.u-repo { font: 12.5px var(--mono); color: var(--muted); margin-top: 2px; }
+.u-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.u-note { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-2); border-left: 2px solid var(--line-2); padding-left: 10px; }
+.u-note span { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); margin-bottom: 2px; }
+.u-links { margin-top: 8px; display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; }
+.u-links a { color: var(--cyan); }
+.tag.tag-k-dmca { border-color: rgba(255, 77, 109, .6); background: rgba(255, 77, 109, .14); color: #ff9aae; font-weight: 700; }
+.tag.tag-k-tos { border-color: rgba(255, 200, 90, .5); background: rgba(255, 200, 90, .1); color: var(--gold); font-weight: 700; }
+.tag.tag-k-removed { color: var(--ink-2); font-weight: 700; }
+.tag.tag-k-private { border-color: rgba(var(--v-rgb), .5); background: rgba(var(--v-rgb), .12); color: #d4b8ff; font-weight: 700; }
+
 /* GitHub badge at the end of the commit line */
 .gh-badge { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-left: auto; padding: 3px 11px 3px 9px; border: 1px solid var(--line-2); border-radius: 999px; background: rgba(var(--c-rgb), .06); color: var(--ink); font: 600 12px var(--body); text-decoration: none !important; transition: border-color .2s, box-shadow .2s, background .2s; }
 .gh-badge svg { width: 14px; height: 14px; fill: currentColor; }
@@ -383,6 +408,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     <span class="spacer"></span>
     <div class="status" id="status"></div>
     <button class="btn primary" id="refresh" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span data-i18n="refresh"></span></button>
+    <button class="icon-btn ubtn" id="open-unavail" type="button" data-i18n-title="u.title" data-i18n-aria="u.title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M4.5 4.5l15 15"/></svg><span class="count" id="unavail-count" hidden></span></button>
     <button class="icon-btn" id="open-settings" type="button" data-i18n-title="settings" data-i18n-aria="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
 </header>
@@ -593,6 +619,24 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
 </main>
 
 <div class="scrim" id="scrim"></div>
+<aside class="drawer" id="udrawer" data-i18n-aria="u.title">
+  <div class="drawer-head">
+    <h2><span data-i18n="u.title"></span> <span class="slashes">///</span></h2>
+    <span class="spacer"></span>
+    <button class="icon-btn" id="close-unavail" type="button" data-i18n-aria="close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="drawer-body">
+    <p class="u-intro" data-i18n="u.intro"></p>
+    <div class="chips" id="u-filter">
+      <button class="chip is-on" data-k="" type="button" data-i18n="u.f.all"></button>
+      <button class="chip" data-k="dmca" type="button">DMCA</button>
+      <button class="chip" data-k="tos" type="button" data-i18n="u.f.tos"></button>
+      <button class="chip" data-k="removed" type="button" data-i18n="u.f.removed"></button>
+      <button class="chip" data-k="private" type="button" data-i18n="u.f.private"></button>
+    </div>
+    <ul class="u-list" id="u-list"></ul>
+  </div>
+</aside>
 <aside class="drawer" id="drawer" data-i18n-aria="settings">
   <div class="drawer-head">
     <h2><span data-i18n="settings"></span> <span class="slashes">///</span></h2>
@@ -695,6 +739,13 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   /* ---------- translations ---------- */
   const I18N = {
     en: {
+      'u.title': 'Unavailable repositories',
+      'u.intro': 'Builds whose code can no longer be reached: taken down by GitHub after a DMCA notice, removed for a Terms of Service violation, deleted or made private, or never published. Built from what Watcher sees on GitHub and what PortWatch VI and BuildWatch publish; updated at every check.',
+      'u.f.all': 'All', 'u.f.tos': 'Terms of Service', 'u.f.removed': 'Deleted / private', 'u.f.private': 'No public code',
+      'u.k.dmca': 'DMCA', 'u.k.tos': 'GitHub Terms of Service', 'u.k.removed': 'Deleted or private', 'u.k.private': 'No public code',
+      'u.site.pw': 'PortWatch VI race', 'u.site.bw': 'BuildWatch', 'u.site.pw-tracker': 'PortWatch tracker', 'u.site.pw-watch': 'PortWatch watchlist',
+      'u.seen': 'Seen by Watcher {0}', 'u.http': 'HTTP {0}', 'u.notePw': 'PortWatch VI says', 'u.notice': 'DMCA notice on GitHub', 'u.lastCommit': 'Last known commit {0}',
+      'u.empty': 'Nothing here.',
       'gh.open': 'Open {0} on GitHub',
       'wt.recs.noneLow': 'No {0} build tested on an 8 GB card yet.',
       'wt.recs.near': 'Least demanding builds measured, at 1440p upscaled to 4K: probably too heavy for 8 GB at that setting.',
@@ -816,6 +867,13 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'm.gh.ratelimit': 'GitHub limit reached: add a token in Settings', 'm.gh.badtoken': 'GitHub token rejected (401): check it in Settings', 'm.gh.other': 'GitHub: {0}',
     },
     fr: {
+      'u.title': 'Dépôts indisponibles',
+      'u.intro': 'Builds dont le code n’est plus accessible : bloqués par GitHub après une demande DMCA, retirés pour non-respect des conditions d’utilisation, supprimés ou passés en privé, ou jamais publiés. D’après ce que Watcher constate sur GitHub et ce que publient PortWatch VI et BuildWatch ; mis à jour à chaque vérification.',
+      'u.f.all': 'Tous', 'u.f.tos': 'Conditions GitHub', 'u.f.removed': 'Supprimés / privés', 'u.f.private': 'Sans code public',
+      'u.k.dmca': 'DMCA', 'u.k.tos': 'Conditions d’utilisation GitHub', 'u.k.removed': 'Supprimé ou privé', 'u.k.private': 'Sans code public',
+      'u.site.pw': 'Course PortWatch VI', 'u.site.bw': 'BuildWatch', 'u.site.pw-tracker': 'Tracker PortWatch', 'u.site.pw-watch': 'Watchlist PortWatch',
+      'u.seen': 'Constaté par Watcher {0}', 'u.http': 'HTTP {0}', 'u.notePw': 'Selon PortWatch VI', 'u.notice': 'Avis DMCA sur GitHub', 'u.lastCommit': 'Dernier commit connu {0}',
+      'u.empty': 'Rien ici.',
       'gh.open': 'Ouvrir {0} sur GitHub',
       'wt.recs.noneLow': 'Aucun build {0} testé sur une carte 8 Go pour l’instant.',
       'wt.recs.near': 'Les moins gourmands mesurés, en 1440p upscalé en 4K : probablement trop lourds pour 8 Go à ce réglage.',
@@ -1243,6 +1301,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
 
     if (src === 'bw') renderBW(d);
     if (src === 'wt') renderWT(d);
+    renderUnavail(d);
     // Change log: this site's events plus shared ones (commits); the Watcher view shows everything.
     const events = d.events.filter((e) => src === 'wt' || !e.src || e.src === src);
     $('#log').innerHTML = events.length
@@ -1416,6 +1475,38 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     $$('#wt-race .bar-fill').forEach((el) => fill(el, +el.dataset.w));
   }
 
+  /* ---------- unavailable repositories ---------- */
+  let uKind = '';
+  function renderUnavail(d) {
+    const all = d.unavailable || [];
+    const count = all.filter((u) => u.kind !== 'private').length;
+    $('#unavail-count').hidden = !count;
+    $('#unavail-count').textContent = count;
+    // Newest first: when Watcher saw it, else the date PortWatch gives.
+    const when = (u) => (u.since ? u.since * 1000 : u.at ? Date.parse(u.at + 'T12:00:00Z') : 0);
+    const list = (uKind ? all.filter((u) => u.kind === uKind) : [...all]).sort((a, b) => when(b) - when(a) || String(a.name).localeCompare(b.name));
+    $('#u-list').innerHTML = list.length ? list.map((u) => {
+      const kind = u.kind || 'removed';
+      const date = u.at ? new Date(u.at + 'T12:00:00Z').toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) : u.since ? clock(u.since) : '';
+      const sites = (u.sites || []).map((x) => `<span class="tag">${esc(t('u.site.' + x))}</span>`).join('');
+      const links = [
+        u.notice && `<a href="${esc(u.notice)}">${esc(t('u.notice'))} ↗</a>`,
+        u.lastCommit && `<span>${esc(t('u.lastCommit', ago(u.lastCommit)))}</span>`,
+        u.since && `<span>${esc(t('u.seen', ago(u.since)))}${u.code ? ` · ${esc(t('u.http', u.code))}` : ''}</span>`,
+      ].filter(Boolean).join('');
+      return `<li class="u-item k-${esc(kind)}">
+        <div class="u-head"><b>${esc(u.name)}</b><span class="tag tag-k-${esc(kind)}">${esc(t('u.k.' + kind))}</span><span class="spacer"></span>${date ? `<time>${esc(date)}</time>` : ''}</div>
+        ${u.repo ? `<div class="u-repo">${esc(u.repo)}</div>` : ''}
+        ${sites ? `<div class="u-meta">${sites}</div>` : ''}
+        ${u.note ? `<p class="u-note"><span>${esc(t('u.notePw'))}</span>${esc(u.note)}</p>` : ''}
+        ${links ? `<div class="u-links">${links}</div>` : ''}
+      </li>`;
+    }).join('') : `<li class="empty">${esc(t('u.empty'))}</li>`;
+  }
+  const closeUnavail = () => document.body.classList.remove('open-u');
+  $('#open-unavail').addEventListener('click', () => { document.body.classList.add('open-u'); });
+  $('#close-unavail').addEventListener('click', closeUnavail);
+
   /* ---------- settings ---------- */
   const form = $('#settings');
   const fields = () => form.querySelectorAll('input[id], select[id]');
@@ -1458,7 +1549,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   $('#open-settings').addEventListener('click', openSettings);
   $('#close-settings').addEventListener('click', closeSettings);
   $('#cancel-settings').addEventListener('click', closeSettings);
-  $('#scrim').addEventListener('click', closeSettings);
+  $('#scrim').addEventListener('click', () => { closeSettings(); closeUnavail(); });
   $('#save-settings').addEventListener('click', () => {
     post('settings:' + JSON.stringify(readSettings()));
     $('#github_token').value = '';
@@ -1472,7 +1563,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   $('#reset-history').addEventListener('click', () => { if (confirm(t('s.confirmHistory'))) post('reset-history'); });
   $('#reset-settings').addEventListener('click', () => { if (confirm(t('s.confirmSettings'))) post('reset-settings'); });
   $('#quit').addEventListener('click', () => post('quit'));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSettings(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSettings(); closeUnavail(); } });
 
   /* ---------- main ---------- */
   window.pw = {
@@ -1499,6 +1590,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   chipGroup('#sort', 'sort', (v) => { sort = v; });
   chipGroup('#view', 'view', (v) => { view = v; });
   chipGroup('#bw-tab', 'tab', (v) => { bwTab = v; });
+  chipGroup('#u-filter', 'k', (v) => { uKind = v; });
   chipGroup('#pw-gpu', 'gpu', (v) => { pwGpu = v; });
   chipGroup('#pw-os', 'os', (v) => { pwOs = v; });
   chipGroup('#bw-gpu', 'gpu', (v) => { bwGpu = v; });
