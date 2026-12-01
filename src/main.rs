@@ -15,7 +15,7 @@ use tao::window::{Icon, WindowBuilder};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use watcher::{Cmd, Config};
-use wry::WebViewBuilder;
+use wry::{WebView, WebViewBuilder};
 
 const HTML: &str = include_str!("ui.html");
 const LOGO_B64: &str = include_str!("../assets/logo.b64");
@@ -138,22 +138,36 @@ fn main() {
     let html = HTML.replace("__LOGO__", LOGO_B64.trim());
     let proxy = event_loop.create_proxy();
     *show_signal.lock().unwrap() = Some(proxy.clone());
-    let ipc_proxy = proxy.clone();
-    let webview = WebViewBuilder::new()
-        .with_html(html)
-        .with_background_color((4, 7, 12, 255))
-        .with_ipc_handler(move |req| {
-            let _ = ipc_proxy.send_event(UserEvent::Ipc(req.body().clone()));
-        })
-        .build(&window);
-    let webview = match webview {
-        Ok(w) => w,
-        Err(e) => {
-            watcher::log_line(&format!("webview error: {e}"));
-            win::error_box(&i18n::t("box.webview.title"), &i18n::ta("box.webview.text", [e.to_string()]));
-            return;
+    // The page lives only while the window is shown: hiding it in the tray closes WebView2 (a few
+    // hundred MB), showing it again builds a fresh one, which asks for the latest data ("ready").
+    let make_webview = {
+        let proxy = proxy.clone();
+        move |w: &tao::window::Window| -> Option<WebView> {
+            let p = proxy.clone();
+            let built = WebViewBuilder::new()
+                .with_html(html.clone())
+                .with_background_color((4, 7, 12, 255))
+                .with_ipc_handler(move |req| {
+                    let _ = p.send_event(UserEvent::Ipc(req.body().clone()));
+                })
+                .build(w);
+            match built {
+                Ok(v) => Some(v),
+                Err(e) => {
+                    watcher::log_line(&format!("webview error: {e}"));
+                    win::error_box(&i18n::t("box.webview.title"), &i18n::ta("box.webview.text", [e.to_string()]));
+                    None
+                }
+            }
         }
     };
+    let mut webview: Option<WebView> = None;
+    if !start_hidden {
+        webview = make_webview(&window);
+        if webview.is_none() {
+            return;
+        }
+    }
 
     // Tray: left click opens the window.
     let menu = Menu::new();
@@ -212,10 +226,14 @@ fn main() {
         }
     };
 
+    // Latest payload from the worker, pushed to the page as soon as there is one.
     let mut last = String::new();
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
-        let show = |w: &tao::window::Window| {
+        let mut show = |w: &tao::window::Window| {
+            if webview.is_none() {
+                webview = make_webview(w);
+            }
             w.set_visible(true);
             w.set_minimized(false);
             w.set_focus();
@@ -226,23 +244,30 @@ fn main() {
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 if config.lock().unwrap().close_to_tray {
                     window.set_visible(false);
+                    webview = None;
                 } else {
                     *control_flow = ControlFlow::Exit;
                 }
             }
             Event::UserEvent(UserEvent::Data(json)) => {
-                let _ = webview.evaluate_script(&format!("window.pw&&window.pw.update({json})"));
+                if let Some(w) = &webview {
+                    let _ = w.evaluate_script(&format!("window.pw&&window.pw.update({json})"));
+                }
                 last = json;
             }
             Event::UserEvent(UserEvent::Show) => show(&window),
             Event::UserEvent(UserEvent::Eval(js)) => {
-                let _ = webview.evaluate_script(&js);
+                if let Some(w) = &webview {
+                    let _ = w.evaluate_script(&js);
+                }
             }
             Event::UserEvent(UserEvent::Ipc(msg)) => {
                 let (cmd, arg) = msg.split_once(':').unwrap_or((msg.as_str(), ""));
                 match cmd {
                     "ready" if !last.is_empty() => {
-                        let _ = webview.evaluate_script(&format!("window.pw&&window.pw.update({last})"));
+                        if let Some(w) = &webview {
+                            let _ = w.evaluate_script(&format!("window.pw&&window.pw.update({last})"));
+                        }
                     }
                     "refresh" => { let _ = tx.send(Cmd::Refresh); }
                     "open" => open_url(arg),
@@ -283,7 +308,7 @@ fn main() {
                     "open-data" => { let _ = Command::new("explorer").arg(watcher::data_dir()).spawn(); }
                     "open-site" => open_url(if config.lock().unwrap().view == "bw" { "https://buildwatch.online/" } else { "https://portwatch-vi.xyz/" }),
                     // Site shown in the window, remembered between launches.
-                    "view" if arg == "pw" || arg == "bw" => {
+                    "view" if arg == "wt" || arg == "pw" || arg == "bw" => {
                         let mut c = config.lock().unwrap().clone();
                         if c.view != arg {
                             c.view = arg.to_string();

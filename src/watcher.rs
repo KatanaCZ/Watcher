@@ -95,7 +95,9 @@ pub struct Config {
     /// Send notifications for each site.
     pub notify_pw: bool,
     pub notify_bw: bool,
-    /// Site shown in the window: "pw" or "bw".
+    /// Notify when the Watcher ranking (both sites combined) changes.
+    pub notify_wt: bool,
+    /// View shown in the window: "wt" (Watcher ranking), "pw" or "bw".
     pub view: String,
 }
 
@@ -131,7 +133,8 @@ impl Default for Config {
             bw_enabled: true,
             notify_pw: true,
             notify_bw: true,
-            view: "pw".into(),
+            notify_wt: false,
+            view: "wt".into(),
         }
     }
 }
@@ -175,8 +178,8 @@ impl Config {
         if !self.pw_enabled && !self.bw_enabled {
             self.pw_enabled = true;
         }
-        if !["pw", "bw"].contains(&self.view.as_str()) {
-            self.view = "pw".into();
+        if !["wt", "pw", "bw"].contains(&self.view.as_str()) {
+            self.view = "wt".into();
         }
         if self.view == "pw" && !self.pw_enabled {
             self.view = "bw".into();
@@ -302,6 +305,14 @@ struct Saved {
     /// Last successful read of the site's data.
     ok_at: u64,
     bw: BwState,
+    /// Score history: "pw:<id>", "bw:<...>", "wt:<...>" -> [[unix time, score], ...], one point per change.
+    hist: HashMap<String, Vec<[f64; 2]>>,
+    wt_ranks: HashMap<String, Rank>,
+    wt_moves: HashMap<String, Move>,
+    /// Sites that fed the last Watcher ranking ("pw+bw", "pw", "bw"): a change resets the comparison.
+    wt_sig: String,
+    /// lowercase repo -> last time GitHub was asked about it (rotation when the request budget is short).
+    gh_seen: HashMap<String, u64>,
 }
 
 impl Saved {
@@ -486,6 +497,7 @@ fn wanted(cfg: &Config, c: &Change) -> bool {
     let site = c.srcs.iter().any(|s| match *s {
         "pw" => cfg.notify_pw && cfg.pw_enabled,
         "bw" => cfg.notify_bw && cfg.bw_enabled,
+        "wt" => cfg.notify_wt,
         _ => true,
     });
     by_kind && fav && top && site
@@ -955,10 +967,20 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
             }
         }
     }
+    // Without a token GitHub allows 60 requests an hour, and even an unchanged answer (304) counts.
+    // Stay under it: at most what one interval may spend, the repositories checked longest ago first.
+    let budget = if cfg.github_token.is_some() {
+        usize::MAX
+    } else {
+        ((55 * cfg.github_interval_min / 60) as usize).clamp(5, 55)
+    };
+    repos.sort_by_key(|r| st.gh_seen.get(&r.repo.to_lowercase()).copied().unwrap_or(0));
+    repos.truncate(budget);
     let mut news = Vec::new();
     st.github_msg = None;
     for RepoRef { repo, id, name, rank, srcs } in repos {
         let key = repo.to_lowercase();
+        st.gh_seen.insert(key.clone(), now());
         let etag = st.commits.get(&key).and_then(|c| c.etag.clone());
         let url = format!("https://api.github.com/repos/{repo}/commits?per_page=1");
         match get(agent, &url, etag.as_deref(), cfg.github_token.as_deref()) {
@@ -1002,6 +1024,359 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
     toast_changes(cfg, &i18n::t("toast.commit"), &news);
 }
 
+// ---------- Watcher score: both sites combined ----------
+//
+// Each site's measures are brought to 0..1 with one definition, merged with a confidence weight,
+// then scored like PortWatch's ladder (30 points to reach Playable) with BuildWatch's priorities
+// (frame rate and stability first):
+//   Watcher = 30·P + 70·P·(0.35·F + 0.30·S + 0.25·G + 0.10·H)
+// P progress, F fps/30, S stability, G graphics, H story (BuildWatch only). A missing measure counts 0.
+// PortWatch weighs min(1, testers/100); BuildWatch 1 when verified, 0.5 when estimated.
+
+const WT_BASE: [f64; 4] = [0.35, 0.30, 0.25, 0.10]; // F, S, G, H
+const WT_HIGH: [f64; 4] = [0.30, 0.25, 0.35, 0.10]; // high-end PCs: graphics weigh more
+
+/// One site's view of a build, on the common 0..1 scale.
+struct Side {
+    w: f64,
+    p: f64,
+    f: f64,
+    s: f64,
+    g: f64,
+    h: Option<f64>,
+}
+
+#[derive(Default)]
+struct Merged {
+    name: String,
+    repo: Option<String>,
+    pw: Option<(Side, Value)>,
+    bw: Option<(Side, Value)>,
+    vram: Option<f64>,
+    ram: Option<f64>,
+    vendors: Vec<String>,
+    low: Option<f64>,
+}
+
+fn pct_str(v: &Value) -> Option<f64> {
+    match v {
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) => s.trim().trim_end_matches('%').trim().parse().ok(),
+        _ => None,
+    }
+}
+
+/// 1 up to `lim`, sliding down to 0.4 at `zero` and beyond (memory a PC tier may not have).
+fn mem_fit(v: Option<f64>, lim: f64, zero: f64) -> f64 {
+    match v {
+        Some(v) if v > lim => (1.0 - 0.6 * (v - lim) / (zero - lim)).max(0.4),
+        _ => 1.0,
+    }
+}
+
+fn wt_merge(st: &Saved, cfg: &Config) -> Vec<Merged> {
+    let mut all: Vec<Merged> = Vec::new();
+    let key_of = |repo: &Option<String>, name: &str| repo.clone().map(|r| r.to_lowercase()).unwrap_or_else(|| format!("n:{}", name.to_lowercase()));
+    let mut keys: Vec<String> = Vec::new();
+    if cfg.pw_enabled {
+        if let Some(c) = st.community.as_ref() {
+            for v in rank_builds(c).0 {
+                let g = &v["gta"];
+                let fps = f(&g["fps"]);
+                let works = f(&v["worksShare"]).unwrap_or(0.0);
+                let crash = f(&v["crashesPerHour"]).unwrap_or(0.0);
+                let reached = v["lab"]["reached"].as_str().unwrap_or("");
+                let p = match reached {
+                    "playable" | "complete" => 1.0,
+                    "world" => 0.8,
+                    "menu" => 0.6,
+                    "boots" => 0.4,
+                    "loads" => 0.2,
+                    _ => 0.0,
+                };
+                let side = Side {
+                    w: (testers_of(&v) / 100.0).min(1.0),
+                    p,
+                    f: fps.map_or(0.0, |x| (x / 30.0).min(1.0)),
+                    s: works / (1.0 + crash / 2.0),
+                    g: f(&g["render"]).unwrap_or(0.0),
+                    h: None,
+                };
+                let vendors: Vec<String> = v["byVendor"]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .filter(|(_, x)| f(&x["reports"]).unwrap_or(0.0) >= 10.0 && f(&x["fps"]).unwrap_or(0.0) > 0.0)
+                    .map(|(k, _)| k.clone())
+                    .collect();
+                let repo = repo_of(&v);
+                let key = key_of(&repo, &name_of(&v));
+                keys.push(key);
+                all.push(Merged { name: name_of(&v), repo, vram: f(&g["vramGb"]), ram: f(&g["ramGb"]), vendors, pw: Some((side, v)), ..Default::default() });
+            }
+        }
+    }
+    if cfg.bw_enabled {
+        if let Some(d) = st.bw.data.as_ref() {
+            let low: Vec<(String, f64)> = d["lowEndRanking"].as_array().into_iter().flatten().filter_map(|e| Some((e["url"].as_str()?.to_string(), f(&e["score"])?))).collect();
+            for v in bw_ranked(d) {
+                let m = &v["metrics"];
+                let side = Side {
+                    w: if v["verified"].as_bool() == Some(true) { 1.0 } else { 0.5 },
+                    p: if v["status"].as_str() == Some("Playable") { 1.0 } else { 0.8 },
+                    f: pct_str(&m["fps"]).map_or(0.0, |x| (x / 30.0).min(1.0)),
+                    s: pct_str(&m["stability"]).map_or(0.0, |x| x / 100.0),
+                    g: pct_str(&m["graphics"]).map_or(0.0, |x| x / 100.0),
+                    h: pct_str(&m["story"]).map(|x| x / 100.0),
+                };
+                let repo = v["repo"].as_str().map(String::from);
+                let name = v["name"].as_str().unwrap_or("?").to_string();
+                let key = key_of(&repo, &name);
+                let url = v["url"].as_str().unwrap_or_default().to_string();
+                let low_score = low.iter().find(|(u, _)| *u == url).map(|(_, s)| *s);
+                let vendor = match v["vendor"].as_str() {
+                    Some("amd") => Some("AMD"),
+                    Some("nvidia") => Some("NVIDIA"),
+                    _ => None,
+                };
+                let entry = match keys.iter().position(|k| *k == key) {
+                    Some(i) => &mut all[i],
+                    None => {
+                        keys.push(key);
+                        all.push(Merged { name: name.clone(), repo: repo.clone(), ..Default::default() });
+                        all.last_mut().unwrap()
+                    }
+                };
+                // BuildWatch's names are the authors' own; its vendor is what it was tested on.
+                entry.name = name;
+                if entry.repo.is_none() {
+                    entry.repo = repo;
+                }
+                if let Some(vd) = vendor {
+                    entry.vendors = vec![vd.to_string()];
+                }
+                entry.low = low_score;
+                entry.bw = Some((side, v));
+            }
+        }
+    }
+    all
+}
+
+/// Scores of one merged build: (base, high, mid, low, tested on a small PC, confidence, measures).
+fn wt_scores(m: &Merged) -> (f64, f64, f64, f64, bool, f64, [f64; 5]) {
+    let sides: Vec<&Side> = [m.pw.as_ref().map(|x| &x.0), m.bw.as_ref().map(|x| &x.0)].into_iter().flatten().collect();
+    let wsum: f64 = sides.iter().map(|s| s.w).sum::<f64>().max(1e-9);
+    let avg = |get: &dyn Fn(&Side) -> f64| sides.iter().map(|s| s.w * get(s)).sum::<f64>() / wsum;
+    let (p, fv, sv, gv) = (avg(&|s| s.p), avg(&|s| s.f), avg(&|s| s.s), avg(&|s| s.g));
+    let story: Vec<(f64, f64)> = sides.iter().filter_map(|s| s.h.map(|h| (s.w, h))).collect();
+    let hv = if story.is_empty() { None } else { Some(story.iter().map(|(w, h)| w * h).sum::<f64>() / story.iter().map(|(w, _)| w).sum::<f64>()) };
+    let q = |w: [f64; 4]| -> f64 {
+        let (num, den) = match hv {
+            Some(h) => (w[0] * fv + w[1] * sv + w[2] * gv + w[3] * h, 1.0),
+            None => (w[0] * fv + w[1] * sv + w[2] * gv, w[0] + w[1] + w[2]),
+        };
+        num / den
+    };
+    let base = 30.0 * p + 70.0 * p * q(WT_BASE);
+    let high = 30.0 * p + 70.0 * p * q(WT_HIGH);
+    let mid = base * mem_fit(m.vram, 12.0, 20.0) * mem_fit(m.ram, 32.0, 64.0);
+    let tested_low = m.low.is_some() || m.vram.is_some_and(|v| v <= 9.0);
+    let low = match m.low {
+        Some(l) => 0.6 * l + 0.4 * base,
+        None => base * mem_fit(m.vram, 8.0, 16.0) * mem_fit(m.ram, 16.0, 48.0) * if tested_low { 1.0 } else { 0.6 },
+    };
+    let conf = (sides.iter().map(|s| s.w).sum::<f64>() / 1.5).min(1.0);
+    let r1 = |x: f64| (x * 10.0).round() / 10.0;
+    (r1(base), r1(high), r1(mid), r1(low), tested_low, (conf * 100.0).round() / 100.0, [p, fv, sv, gv, hv.unwrap_or(-1.0)])
+}
+
+/// The Watcher ranking, best first, as UI cards (without history and commits).
+fn wt_ranked(st: &Saved, cfg: &Config) -> Vec<Value> {
+    let mut out: Vec<Value> = wt_merge(st, cfg)
+        .into_iter()
+        .map(|m| {
+            let (base, high, mid, low, tested_low, conf, ms) = wt_scores(&m);
+            let key = m.repo.clone().map(|r| r.to_lowercase()).unwrap_or_else(|| format!("n:{}", m.name.to_lowercase()));
+            let pw = m.pw.as_ref().map(|(_, v)| json!({ "id": v["id"], "score": score_of(v), "testers": testers_of(v), "rt": v["rt"] }));
+            let bw = m.bw.as_ref().map(|(_, v)| json!({ "id": v["id"], "score": v["score"], "verified": v["verified"], "status": v["status"] }));
+            json!({
+                "id": format!("wt:{key}"),
+                "name": m.name,
+                "repo": m.repo,
+                "score": base,
+                "tiers": { "high": high, "mid": mid, "low": low, "testedLow": tested_low },
+                "conf": conf,
+                "pw": pw,
+                "bw": bw,
+                "vendors": m.vendors,
+                "vram": m.vram,
+                "ram": m.ram,
+                "lowEnd": m.low,
+                "m": { "p": ms[0], "f": ms[1], "s": ms[2], "g": ms[3], "h": if ms[4] < 0.0 { Value::Null } else { json!(ms[4]) } },
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        let (sa, sb) = (f(&a["score"]).unwrap_or(0.0), f(&b["score"]).unwrap_or(0.0));
+        sb.total_cmp(&sa).then(f(&b["conf"]).unwrap_or(0.0).total_cmp(&f(&a["conf"]).unwrap_or(0.0)))
+    });
+    out
+}
+
+/// Top 3 builds per PC tier and GPU brand.
+fn wt_recs(ranked: &[Value]) -> Value {
+    let mut out = Map::new();
+    for tier in ["low", "mid", "high"] {
+        let mut by_vendor = Map::new();
+        for vendor in ["NVIDIA", "AMD"] {
+            let mut list: Vec<&Value> = ranked
+                .iter()
+                .filter(|v| v["vendors"].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(vendor))))
+                .filter(|v| tier != "low" || v["tiers"]["testedLow"].as_bool() == Some(true))
+                .collect();
+            list.sort_by(|a, b| f(&b["tiers"][tier]).unwrap_or(0.0).total_cmp(&f(&a["tiers"][tier]).unwrap_or(0.0)));
+            let top: Vec<Value> = list.iter().take(3).map(|v| json!({ "id": v["id"], "name": v["name"], "repo": v["repo"], "score": v["tiers"][tier], "conf": v["conf"] })).collect();
+            by_vendor.insert(vendor.into(), json!(top));
+        }
+        out.insert(tier.into(), Value::Object(by_vendor));
+    }
+    Value::Object(out)
+}
+
+/// After a check: diff the Watcher ranking, record history for the three rankings.
+/// Returns the history keys of every build currently listed.
+fn wt_update(st: &mut Saved, cfg: &Config) -> Vec<String> {
+    let ranked = wt_ranked(st, cfg);
+    let t = now();
+    // Turning a site on or off reshuffles the whole ranking: start the comparison over, quietly.
+    let sig = match (cfg.pw_enabled, cfg.bw_enabled) {
+        (true, true) => "pw+bw",
+        (true, false) => "pw",
+        _ => "bw",
+    };
+    if st.wt_sig != sig {
+        st.wt_sig = sig.into();
+        st.wt_ranks.clear();
+        st.wt_moves.clear();
+    }
+    let first_run = st.wt_ranks.is_empty();
+    let mut changes = Vec::new();
+    let mut new_ranks = HashMap::new();
+    for (i, v) in ranked.iter().enumerate() {
+        let id = v["id"].as_str().unwrap_or_default().to_string();
+        let (rank, score) = (i + 1, f(&v["score"]).unwrap_or(0.0));
+        let name = v["name"].as_str().unwrap_or("?").to_string();
+        match st.wt_ranks.get(&id).copied() {
+            None if !first_run => {
+                changes.push(Change {
+                    srcs: vec!["wt"],
+                    id: id.clone(),
+                    kind: Kind::New,
+                    msg: Msg::new("rank.new", [name, rank.to_string(), pct(score)]),
+                    rank: Some(rank),
+                    prev_rank: None,
+                    rank_moved: true,
+                    score_delta: score,
+                });
+                st.wt_moves.insert(id.clone(), Move { prev_rank: None, prev_score: None, at: t });
+            }
+            Some(p) if p.rank != rank || (p.score - score).abs() >= 0.5 => {
+                let mut parts = Vec::new();
+                if p.rank != rank {
+                    parts.push(format!("#{} → #{}", p.rank, rank));
+                }
+                if (p.score - score).abs() >= 0.5 {
+                    parts.push(format!("{} → {}", pct(p.score), pct(score)));
+                }
+                changes.push(Change {
+                    srcs: vec!["wt"],
+                    id: id.clone(),
+                    kind: Kind::Move,
+                    msg: Msg::new("rank.move", [name, parts.join(", ")]),
+                    rank: Some(rank),
+                    prev_rank: Some(p.rank),
+                    rank_moved: p.rank != rank,
+                    score_delta: score - p.score,
+                });
+                st.wt_moves.insert(id.clone(), Move { prev_rank: Some(p.rank), prev_score: Some(p.score), at: t });
+            }
+            _ => {}
+        }
+        new_ranks.insert(id, Rank { rank, score });
+    }
+    // Only rank moves are logged for the Watcher ranking: score drift follows the two sites.
+    for c in changes.iter().filter(|c| c.rank_moved) {
+        st.log_src("wt", "rank", Some(&c.id), c.msg.clone());
+    }
+    let moved: Vec<Change> = changes.into_iter().filter(|c| c.rank_moved).collect();
+    toast_changes(cfg, &format!("Watcher · {}", i18n::t("toast.moved")), &moved);
+    st.wt_ranks = new_ranks;
+
+    // History: one point per score change, for the three rankings.
+    let mut points: Vec<(String, f64)> = ranked.iter().map(|v| (v["id"].as_str().unwrap_or_default().to_string(), f(&v["score"]).unwrap_or(0.0))).collect();
+    if let Some(c) = st.community.as_ref() {
+        points.extend(rank_builds(c).0.iter().map(|v| (format!("pw:{}", id_of(v)), score_of(v))));
+    }
+    if let Some(d) = st.bw.data.as_ref() {
+        points.extend(bw_ranked(d).iter().map(|v| (v["id"].as_str().unwrap_or_default().to_string(), f(&v["score"]).unwrap_or(0.0))));
+    }
+    let present: Vec<String> = points.iter().map(|(k, _)| k.clone()).collect();
+    for (key, value) in points {
+        let h = st.hist.entry(key).or_default();
+        if h.last().is_none_or(|last| (last[1] - value).abs() >= 0.05) {
+            h.push([t as f64, value]);
+            if h.len() > HIST_MAX {
+                h.drain(..h.len() - HIST_MAX);
+            }
+        }
+    }
+    present
+}
+
+const HIST_MAX: usize = 200;
+/// History of a build that left every ranking is dropped after this long.
+const HIST_KEEP: u64 = 30 * 24 * 3600;
+
+/// Drops what can no longer be shown: expired move badges, history and commits of long-gone builds.
+fn prune(st: &mut Saved, present: &[String]) {
+    let t = now();
+    for moves in [&mut st.moves, &mut st.bw.moves, &mut st.wt_moves] {
+        moves.retain(|_, m| t.saturating_sub(m.at) < MOVE_TTL);
+    }
+    st.hist.retain(|k, h| present.contains(k) || h.last().is_some_and(|p| t.saturating_sub(p[0] as u64) < HIST_KEEP));
+    let seen = st.gh_seen.clone();
+    st.commits.retain(|repo, _| seen.get(repo).is_none_or(|at| t.saturating_sub(*at) < HIST_KEEP));
+    st.gh_seen.retain(|_, at| t.saturating_sub(*at) < HIST_KEEP);
+}
+
+fn hist_of(st: &Saved, key: &str) -> Value {
+    json!(st.hist.get(key).cloned().unwrap_or_default())
+}
+
+fn wt_payload(st: &Saved, cfg: &Config, t: u64) -> Value {
+    let ranked: Vec<Value> = wt_ranked(st, cfg)
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut v)| {
+            let id = v["id"].as_str().unwrap_or_default().to_string();
+            let repo = v["repo"].as_str().map(str::to_lowercase);
+            let o = v.as_object_mut().unwrap();
+            o.insert("rank".into(), json!(i + 1));
+            o.insert("hist".into(), hist_of(st, &id));
+            if let Some(m) = st.wt_moves.get(&id).filter(|m| t.saturating_sub(m.at) < MOVE_TTL) {
+                o.insert("move".into(), json!({ "prevRank": m.prev_rank, "prevScore": m.prev_score, "at": m.at }));
+            }
+            if let Some(c) = repo.and_then(|r| st.commits.get(&r)) {
+                o.insert("commit".into(), json!({ "date": c.date, "sha": c.sha, "message": c.message, "url": c.url, "src": "github" }));
+            }
+            v
+        })
+        .collect();
+    let recs = wt_recs(&ranked);
+    json!({ "ranked": ranked, "recs": recs })
+}
+
 // ---------- payload for the UI ----------
 
 fn payload(cfg: &Config, st: &Saved, busy: bool) -> String {
@@ -1017,6 +1392,7 @@ fn payload(cfg: &Config, st: &Saved, busy: bool) -> String {
         if let Some(m) = st.moves.get(&id).filter(|m| t.saturating_sub(m.at) < MOVE_TTL) {
             o.insert("move".into(), json!({ "prevRank": m.prev_rank, "prevScore": m.prev_score, "at": m.at }));
         }
+        o.insert("hist".into(), hist_of(st, &format!("pw:{id}")));
         let repo = o.get("repo").and_then(Value::as_str).filter(|r| valid_repo(r)).map(str::to_lowercase);
         if let Some(repo) = repo {
             if let Some(c) = st.commits.get(&repo) {
@@ -1055,6 +1431,7 @@ fn payload(cfg: &Config, st: &Saved, busy: bool) -> String {
     out.insert("version".into(), json!(env!("CARGO_PKG_VERSION")));
     out.insert("toastsBlocked".into(), json!(crate::win::toasts_blocked(APP_ID)));
     out.insert("bw".into(), bw_payload(st, t));
+    out.insert("wt".into(), wt_payload(st, cfg, t));
     Value::Object(out).to_string()
 }
 
@@ -1076,6 +1453,7 @@ fn bw_payload(st: &Saved, t: u64) -> Value {
             let repo = v["repo"].as_str().map(str::to_lowercase);
             let o = v.as_object_mut().unwrap();
             o.insert("rank".into(), json!(i + 1));
+            o.insert("hist".into(), hist_of(st, &id));
             if let Some(m) = st.bw.moves.get(&id).filter(|m| t.saturating_sub(m.at) < MOVE_TTL) {
                 o.insert("move".into(), json!({ "prevRank": m.prev_rank, "prevScore": m.prev_score, "at": m.at }));
             }
@@ -1174,6 +1552,8 @@ pub fn run(cfg: SharedConfig, send: impl Fn(String), rx: Receiver<Cmd>) {
                 send(payload(&c, &st, true));
                 check_github(&agent, &c, &mut st);
             }
+            let present = wt_update(&mut st, &c);
+            prune(&mut st, &present);
             st.save();
         }
         send(payload(&c, &st, false));
@@ -1193,6 +1573,7 @@ pub fn run(cfg: SharedConfig, send: impl Fn(String), rx: Receiver<Cmd>) {
                 st.events.clear();
                 st.moves.clear();
                 st.bw.moves.clear();
+                st.wt_moves.clear();
                 st.save();
             }
             Err(RecvTimeoutError::Timeout) => fetch = true,

@@ -18,34 +18,43 @@
 <br>
 
 <p align="center">
-  <img src="docs/screenshot-main.png" alt="Watcher main window showing the current leader and the race" width="860">
+  <img src="docs/screenshot-watcher.png" alt="Watcher view: the combined ranking leader, recommendations by PC type and the Watcher ranking" width="860">
 </p>
 
 ## Overview
 
 Two sites keep public leaderboards of the community builds trying to run GTA VI on PC. [PortWatch VI](https://portwatch-vi.xyz/) ranks them with scores reported by its Lab testers; [BuildWatch](https://buildwatch.online/) tests them on its own PC and scores them its way. Watcher reads the data each site uses, ranks the builds the same way they do, and runs quietly in the notification area. When a build changes rank, gains or loses score, enters or leaves a race, or when its repository gets a new commit, you get a Windows notification.
 
-The two leaderboards use different scoring methods, so Watcher shows them side by side rather than merged: one view per site, a switch at the top to go from one to the other.
+The two sites score builds in different ways, so their numbers can't be compared directly. Watcher keeps a view for each site as it publishes it, and adds a third one: its own **Watcher ranking**, which brings both sites' measures onto one scale, combines them according to how much each can be trusted, and recommends builds for low-end, mid-range and high-end PCs.
 
-It is a single 2.4 MB executable. There is nothing to install, no background service, and no account to create.
+It is a single 2.5 MB executable. There is nothing to install, no background service, and no account to create.
 
 ## Features
 
-- **Two leaderboards, one at a time** — a switch at the top moves between the PortWatch VI and BuildWatch views. Each keeps its own ranking, change log, error handling and colour scheme, and Watcher remembers which one you had open.
+- **Watcher ranking** — one score per build, computed from both sites' measures (progress, frame rate, stability, graphics, story) with a confidence level, and each site's own score shown next to it. [How it is calculated](#the-watcher-score).
+- **Recommendations by PC** — the best builds for low-end (8 GB VRAM), mid-range (12 GB) and high-end (16 GB+) PCs, separately for NVIDIA and AMD. When no build has been tested for a combination, Watcher says so instead of guessing.
+- **Score history** — every score change is kept, and each card shows a small line of how the build has moved, in all three views.
+- **Three views, one at a time** — a switch at the top moves between the Watcher, PortWatch VI and BuildWatch views. Each site keeps its own ranking, change log, error handling and colour scheme, and Watcher remembers which view you had open.
 - **PortWatch VI view** — every build being tested in PortWatch Lab, ranked by community score, with its progress bar, milestones (exe runs → playable), frame rate, render quality, VRAM use and crash rate.
 - **BuildWatch view** — the site's builds ranked by its score, with status, GPU vendor, *verified* or *estimated* label, story / stability / graphics / FPS metrics and the pros and cons the site lists. Tabs for All, NVIDIA, AMD and the site's low-end ranking.
 - **Last commit per build** — date, hash and message of the latest commit on each build's GitHub repository, colour-coded by freshness. Sort the race by most recent commit in one click.
 - **Notifications** — native Windows notifications for rank changes, score changes, status changes (BuildWatch), new builds, builds leaving the race and new commits. Choose which sites send them, turn each kind on or off, and filter by minimum score change, top N or favourites. Each notification names its site.
 - **Favourites** — star the builds you care about and filter both the view and the notifications.
 - **Change log** — a history of everything that moved, with a badge on each card for 24 hours after a change.
-- **Lightweight polling** — conditional requests (`ETag`) mean an unchanged check costs almost nothing, for the site and for your connection.
+- **Light on your PC** — conditional requests (`ETag`) mean an unchanged check costs almost nothing, for the sites and for your connection. When the window is closed to the tray, its web engine is shut down entirely, so Watcher runs in about 30 MB of memory in the background.
 - **Clear error handling** — a temporary network problem keeps the last data on screen with an "offline" notice. If the site's data format changes, Watcher stops, says so plainly and does not send false alerts.
 - **English and French** — follows the Windows display language by default, switchable in Settings.
 - **Tray app** — starts with Windows if you want, runs minimised, and only one instance can run at a time.
 
 ## Preview
 
-The screenshot at the top shows the PortWatch VI view. The BuildWatch view takes on that site's purple-to-orange palette:
+The screenshot at the top shows the Watcher view. The PortWatch VI view follows that site's own ranking:
+
+<p align="center">
+  <img src="docs/screenshot-main.png" alt="Watcher PortWatch VI view showing the current leader and the race" width="860">
+</p>
+
+The BuildWatch view takes on that site's purple-to-orange palette:
 
 <p align="center">
   <img src="docs/screenshot-buildwatch.png" alt="Watcher BuildWatch view showing the best verified build and the BuildWatch race" width="860">
@@ -105,7 +114,8 @@ Everything is editable from the **Settings** panel. Settings are stored in `%APP
 | `language` | `auto` | `auto` (Windows language), `en` or `fr` |
 | `pw_enabled` / `bw_enabled` | `true` | Follow PortWatch VI / BuildWatch (at least one stays on) |
 | `notify_pw` / `notify_bw` | `true` | Sites that send notifications |
-| `view` | `pw` | Site shown in the window: `pw` or `bw` |
+| `notify_wt` | `false` | Notify when a build moves in the Watcher ranking |
+| `view` | `wt` | View shown in the window: `wt` (Watcher), `pw` or `bw` |
 | `interval_min` | `15` | Minutes between checks of the site's data |
 | `github_enabled` | `true` | Read the last commit of each build's repository |
 | `github_interval_min` | `30` | Minutes between GitHub checks (minimum 5) |
@@ -127,7 +137,7 @@ Everything is editable from the **Settings** panel. Settings are stored in `%APP
 
 ### GitHub token
 
-Without a token, the GitHub API allows 60 requests per hour, which is why commits are checked every 30 minutes by default. A personal access token with **no scopes** raises the limit to 5,000 requests per hour, so you can check every 5 minutes. Create one under GitHub → Settings → Developer settings → Personal access tokens, and paste it in Settings. It is stored only in your local `config.json` and is never shown back in the window.
+Without a token, the GitHub API allows 60 requests per hour, and even an unchanged answer counts. Watcher therefore checks commits every 30 minutes by default and never spends more than that budget allows in one round: when more repositories are listed than it can check at once, it checks those it looked at longest ago first, so every repository comes round in turn. A personal access token with **no scopes** raises the limit to 5,000 requests per hour, so you can check every 5 minutes. Create one under GitHub → Settings → Developer settings → Personal access tokens, and paste it in Settings. It is stored only in your local `config.json` and is never shown back in the window.
 
 ### Files and uninstalling
 
@@ -157,12 +167,40 @@ Each ranking follows its site's rules. On PortWatch VI, a build is shown in whic
 
 After each check, Watcher compares each new ranking with the last saved one, writes the differences to the change log and sends the notifications your filters allow. If a site's data no longer has the expected shape, nothing is overwritten and no notification is sent for it; that site's view shows an error screen while the other keeps working, and Watcher resumes normally once the data is readable again.
 
+### The Watcher score
+
+Both sites' measures are first brought onto the same 0 to 1 scale:
+
+| Measure | PortWatch VI | BuildWatch |
+| --- | --- | --- |
+| **P** progress | Furthest step reached: Playable 1, in the world 0.8, main menu 0.6 | Playable 1, In-Game 0.8 |
+| **F** frame rate | Average FPS ÷ 30, capped at 1 | Average FPS ÷ 30, capped at 1 |
+| **S** stability | Share of testers for whom it works ÷ (1 + crashes per hour ÷ 2) | Stability |
+| **G** graphics | Graphical fidelity | Graphics |
+| **H** story | — | Story progress |
+
+Each measure is then averaged across the two sites, weighted by confidence: PortWatch weighs from 0 to 1 with its number of testers (full weight from 100), BuildWatch weighs 1 for a verified build and 0.5 for an estimated one. A measure a site doesn't have counts as 0, so a build with few tests can't jump to the top. The score is:
+
+```
+Watcher = 30·P + 70·P·(0.35·F + 0.30·S + 0.25·G + 0.10·H)
+```
+
+The first 30 points stand for reaching Playable, as on PortWatch; within the other 70, frame rate and stability count the most, which is what BuildWatch says it favours. Each build also gets a confidence level from the total weight behind it.
+
+Recommendations reuse the same measures for three kinds of PC:
+
+- **Low-end** (8 GB VRAM, 16 GB RAM): BuildWatch's low-end score when there is one, blended with the Watcher score; otherwise the score is marked down above 8 GB of VRAM. Builds never tested on such a PC are not recommended.
+- **Mid-range** (12 GB VRAM, 32 GB RAM, PortWatch's reference PC): the Watcher score, marked down above 12 GB of VRAM and 32 GB of RAM.
+- **High-end** (16 GB VRAM or more): graphics weigh 35% instead of 25%, and memory is no limit.
+
+A build is listed for NVIDIA or AMD from the brand BuildWatch tested it on, or, when BuildWatch doesn't list it, from the brands with at least 10 PortWatch reports.
+
 ### Project layout
 
 ```
 src/
 ├── main.rs      Window, tray icon, settings, links between the page and the worker
-├── watcher.rs   Polling of both sites, ranking, change detection, notifications, saved state
+├── watcher.rs   Polling of both sites, rankings, Watcher score, history, notifications, saved state
 ├── i18n.rs      English and French texts, Windows language detection
 ├── win.rs       Single instance, registry reads, native error dialogs
 └── ui.html      The whole interface (HTML, CSS, JS), embedded in the executable
