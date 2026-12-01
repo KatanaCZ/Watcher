@@ -341,7 +341,20 @@ body.compact .meas, body.compact .tiers { display: none; }
 .wn-box .btn-row { justify-content: flex-end; margin-top: 18px; }
 
 /* Update button */
-.btn.upd { border-color: rgba(43, 255, 176, .55); background: rgba(43, 255, 176, .1); color: var(--green); }
+.btn.upd { border-color: rgba(43, 255, 176, .55); background: rgba(43, 255, 176, .1); color: var(--green); padding: 9px 13px; font-family: var(--mono); position: relative; }
+.btn.upd::after { content: ""; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); animation: pulse 2s infinite; }
+.btn.upd[disabled]::after { display: none; }
+.busy-ic { animation: spin 1s linear infinite; }
+/* The top bar stays on one line, whatever the language. */
+.nav .btn, .src-switch button, .status { white-space: nowrap; }
+@media (max-width: 1200px) { #refresh span { display: none; } #refresh { padding: 9px 11px; } .status { font-size: 11.5px; } }
+@media (max-width: 1000px) { .nav .status { display: none; } }
+@media (max-width: 800px) {
+  .wordmark { font-size: 24px; letter-spacing: .14em; }
+  .src-switch { margin-left: 10px; }
+  .src-switch button { padding: 6px 9px; font-size: 12.5px; }
+  .nav-inner { gap: 8px; }
+}
 .btn.upd:hover { border-color: var(--green); box-shadow: 0 0 16px rgba(43, 255, 176, .45); }
 .btn.upd[disabled] { opacity: .7; }
 .upd-status { font-size: 12.5px; color: var(--muted); }
@@ -1542,6 +1555,10 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   /* ---------- what's new, shown once after an update ---------- */
   // Each version's news, written for the app (not copied from the English release notes).
   const WHATS_NEW = {
+    '1.5.1': {
+      en: [['Cleaner top bar', 'The update button is now a compact green badge with the version number, and the top bar stays on one line at every window size, in English as in French.']],
+      fr: [['Barre du haut plus lisible', 'Le bouton de mise à jour devient une pastille verte compacte avec le numéro de version, et la barre du haut reste sur une seule ligne quelle que soit la taille de la fenêtre, en français comme en anglais.']],
+    },
     '1.5.0': {
       en: [
         ['One-click updates', 'When a new version is out, the “Update” button at the top installs it directly: Watcher downloads it from GitHub, checks it against the SHA-256 published with the release, then restarts. Your settings and history are kept.'],
@@ -1577,9 +1594,14 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     const btn = $('#update-btn');
     btn.hidden = !u.available;
     btn.disabled = u.state === 'downloading';
-    btn.textContent = u.state === 'downloading' ? t('upd.busy', u.latest) : t('upd.btn', u.latest);
+    // Compact: an icon and the version; the full label and the news are in the tooltip.
+    const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>';
+    const SPIN = '<svg class="busy-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/></svg>';
+    btn.innerHTML = u.state === 'downloading' ? `${SPIN}<span>${esc(u.latest || '')}</span>` : `${DL}<span>${esc(u.latest || '')}</span>`;
+    btn.setAttribute('aria-label', u.state === 'downloading' ? t('upd.busy', u.latest) : t('upd.btn', u.latest));
     const NL = String.fromCharCode(10);
-    btn.title = (u.highlights || []).length ? t('upd.tip', u.latest) + NL + '• ' + u.highlights.join(NL + '• ') : '';
+    btn.title = (u.state === 'downloading' ? t('upd.busy', u.latest) : t('upd.btn', u.latest))
+      + ((u.highlights || []).length ? NL + NL + t('upd.tip', u.latest) + NL + '• ' + u.highlights.join(NL + '• ') : '');
     const st = $('#update-status');
     st.className = 'upd-status ' + (u.error ? 'err' : u.available ? 'ok' : '');
     st.innerHTML = u.error
