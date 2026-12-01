@@ -326,6 +326,14 @@ select option { background: #0a1220; }
 body.compact .meas, body.compact .tiers { display: none; }
 @media (max-width: 860px) { .recs { grid-template-columns: 1fr; } .meas { grid-template-columns: repeat(3, 1fr); } }
 
+/* runs-on labels, filters, taken-down repositories */
+.tag.tag-os { border-color: rgba(148, 163, 184, .4); color: var(--ink-2); }
+.tag.tag-slow { opacity: .55; text-decoration: line-through; text-decoration-thickness: 1px; }
+.tag.tag-blocked { border-color: rgba(255, 77, 109, .6); background: rgba(255, 77, 109, .14); color: #ff9aae; font-weight: 700; }
+.commit.blocked { color: #ff9aae; }
+.commit.blocked .dot { background: var(--red); box-shadow: 0 0 8px rgba(255, 77, 109, .7); }
+.filters { display: flex; gap: 10px; flex-wrap: wrap; margin: -4px 0 16px; }
+
 /* ===== Watcher theme: neon cyberpunk purple, applied while the Watcher view is shown ===== */
 body.theme-wt {
   --c-rgb: 191, 90, 255; --m-rgb: 255, 43, 214; --v-rgb: 124, 58, 237; --bg-rgb: 7, 4, 15;
@@ -487,6 +495,18 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
         <button class="chip" data-sort="commit" type="button" data-i18n="sort.commit"></button>
       </div>
     </div>
+    <div class="filters">
+      <div class="chips" id="pw-gpu">
+        <button class="chip is-on" data-gpu="" type="button" data-i18n="f.anyGpu"></button>
+        <button class="chip" data-gpu="AMD" type="button">AMD</button>
+        <button class="chip" data-gpu="NVIDIA" type="button">NVIDIA</button>
+      </div>
+      <div class="chips" id="pw-os">
+        <button class="chip is-on" data-os="" type="button" data-i18n="f.anyOs"></button>
+        <button class="chip" data-os="Windows" type="button">Windows</button>
+        <button class="chip" data-os="Linux" type="button">Linux</button>
+      </div>
+    </div>
     <ol class="race" id="race"></ol>
   </section>
 
@@ -525,8 +545,6 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       <span class="spacer"></span>
       <div class="chips" id="bw-tab">
         <button class="chip is-on" data-tab="all" type="button" data-i18n="bw.tab.all"></button>
-        <button class="chip" data-tab="nvidia" type="button">NVIDIA</button>
-        <button class="chip" data-tab="amd" type="button">AMD</button>
         <button class="chip" data-tab="low" type="button" data-i18n="bw.tab.low"></button>
       </div>
       <div class="chips" id="bw-view">
@@ -536,6 +554,18 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       <div class="chips" id="bw-sort">
         <button class="chip is-on" data-sort="rank" type="button" data-i18n="sort.rank"></button>
         <button class="chip" data-sort="commit" type="button" data-i18n="sort.commit"></button>
+      </div>
+    </div>
+    <div class="filters">
+      <div class="chips" id="bw-gpu">
+        <button class="chip is-on" data-gpu="" type="button" data-i18n="f.anyGpu"></button>
+        <button class="chip" data-gpu="amd" type="button">AMD</button>
+        <button class="chip" data-gpu="nvidia" type="button">NVIDIA</button>
+      </div>
+      <div class="chips" id="bw-os">
+        <button class="chip is-on" data-os="" type="button" data-i18n="f.anyOs"></button>
+        <button class="chip" data-os="windows" type="button">Windows</button>
+        <button class="chip" data-os="linux" type="button">Linux</button>
       </div>
     </div>
     <ol class="race" id="bw-race"></ol>
@@ -656,6 +686,14 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   /* ---------- translations ---------- */
   const I18N = {
     en: {
+      'f.anyGpu': 'All GPUs', 'f.anyOs': 'All systems', 'f.empty': 'No build matches these filters.',
+      'tag.slowTip': 'Runs badly on {0}: under half the frame rate of the best one ({1} reports)', 'tag.worksTip': 'Runs on {0} ({1} reports, {2} FPS on the reference PC)',
+      'tag.onlyTip': 'Runs on {0} only', 'tag.osBw': 'Tested on {0}',
+      'badge.dmca': 'DMCA', 'badge.gone': 'Removed',
+      'badge.dmcaTip': 'GitHub blocked this repository for legal reasons (HTTP 451), usually a DMCA takedown', 'badge.goneTip': 'This repository is no longer on GitHub (HTTP {0})',
+      'repo.dmca': 'Repository taken down by GitHub (DMCA) {0}', 'repo.gone': 'Repository no longer on GitHub {0}', 'commit.lastKnown': 'last known commit {0}',
+      'm.repo.blocked': '{0}: repository blocked by GitHub for legal reasons (HTTP 451, usually a DMCA takedown)',
+      'm.repo.gone': '{0}: repository no longer found on GitHub (HTTP {1})', 'm.repo.back': '{0}: repository available again on GitHub',
       'wt.leader': 'Watcher ranking leader', 'wt.recs.kicker': 'Recommendations', 'wt.recs.title': 'Which build for your PC?',
       'wt.recs.sub': 'The best builds for each type of PC and graphics card brand, from both sites combined.',
       'wt.tier.low': 'Low-end', 'wt.tier.mid': 'Mid-range', 'wt.tier.high': 'High-end',
@@ -766,6 +804,14 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'm.gh.ratelimit': 'GitHub limit reached: add a token in Settings', 'm.gh.badtoken': 'GitHub token rejected (401): check it in Settings', 'm.gh.other': 'GitHub: {0}',
     },
     fr: {
+      'f.anyGpu': 'Toutes les cartes', 'f.anyOs': 'Tous les systèmes', 'f.empty': 'Aucun build ne correspond à ces filtres.',
+      'tag.slowTip': 'Tourne mal sur {0} : moins de la moitié des FPS de la meilleure ({1} rapports)', 'tag.worksTip': 'Tourne sur {0} ({1} rapports, {2} FPS sur le PC de référence)',
+      'tag.onlyTip': 'Tourne uniquement sur {0}', 'tag.osBw': 'Testé sous {0}',
+      'badge.dmca': 'DMCA', 'badge.gone': 'Supprimé',
+      'badge.dmcaTip': 'GitHub a bloqué ce dépôt pour raisons légales (HTTP 451), en général une demande DMCA', 'badge.goneTip': 'Ce dépôt n’existe plus sur GitHub (HTTP {0})',
+      'repo.dmca': 'Dépôt retiré par GitHub (DMCA) {0}', 'repo.gone': 'Dépôt disparu de GitHub {0}', 'commit.lastKnown': 'dernier commit connu {0}',
+      'm.repo.blocked': '{0} : dépôt bloqué par GitHub pour raisons légales (HTTP 451, en général une demande DMCA)',
+      'm.repo.gone': '{0} : dépôt introuvable sur GitHub (HTTP {1})', 'm.repo.back': '{0} : dépôt de nouveau disponible sur GitHub',
       'wt.leader': 'Leader du classement Watcher', 'wt.recs.kicker': 'Recommandations', 'wt.recs.title': 'Quel build pour ton PC ?',
       'wt.recs.sub': 'Les meilleurs builds pour chaque type de PC et chaque marque de carte graphique, d’après les deux sites combinés.',
       'wt.tier.low': 'Petite config', 'wt.tier.mid': 'Milieu de gamme', 'wt.tier.high': 'Haut de gamme',
@@ -911,6 +957,25 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   let bwTab = 'all', bwView = 'all', bwSort = 'rank';
   let wtTier = 'mid', wtView = 'all', wtSort = 'rank';
   const openPc = new Set(); // BuildWatch cards whose pros and cons are open
+  let pwGpu = '', pwOs = '', bwGpu = '', bwOs = '';
+  // PortWatch: runs on a brand or system when the site's labels say it works there.
+  const runsOn = (b, name) => {
+    const r = b.runsOn || {};
+    return [...(r.gpus || []), ...(r.systems || [])].some((c) => c.name === name && c.works);
+  };
+  const pwFilter = (b) => (!pwGpu || runsOn(b, pwGpu)) && (!pwOs || runsOn(b, pwOs));
+  const runsOnTags = (b) => {
+    const r = b.runsOn || {};
+    const gpu = (r.gpus || []).map((c) => {
+      const cls = c.name === 'AMD' ? 'tag-amd' : c.name === 'NVIDIA' ? 'tag-nv' : '';
+      const tip = c.works ? t('tag.worksTip', c.name, fmt(c.reports), pct(c.fps)) : t('tag.slowTip', c.name, fmt(c.reports));
+      return `<span class="tag ${cls}${c.works ? '' : ' tag-slow'}" title="${esc(tip)}">${esc(c.name)}</span>`;
+    });
+    // A Windows label that is only assumed (no reports either way) is not shown.
+    const os = (r.systems || []).filter((c) => !c.assumed).map((c) =>
+      `<span class="tag tag-os${c.works ? '' : ' tag-slow'}" title="${esc(c.only ? t('tag.onlyTip', c.name) : c.works ? t('tag.worksTip', c.name, fmt(c.reports), pct(c.fps)) : t('tag.slowTip', c.name, fmt(c.reports)))}">${esc(c.name)}</span>`);
+    return gpu.concat(os).join('');
+  };
   const seen = new Map(); // id -> last score shown, to flash changed cards
 
   const ms = (v) => (typeof v === 'number' ? v * 1000 : Date.parse(v));
@@ -939,7 +1004,19 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   const ghUrl = (b) => (REPO_RE.test(b.repo || '') ? `https://github.com/${b.repo}` : '');
   const favBtn = (b) => `<button class="fav ${isFav(b.id) ? 'on' : ''}" type="button" data-fav="${esc(b.id)}" title="${esc(t(isFav(b.id) ? 'fav.remove' : 'fav.add'))}">${isFav(b.id) ? STAR : STAR_O}</button>`;
 
+  const blockedBadge = (b) => {
+    const k = b.repoBlocked;
+    if (!k) return '';
+    return k.code === 451
+      ? `<span class="tag tag-blocked" title="${esc(t('badge.dmcaTip'))}">${esc(t('badge.dmca'))}</span>`
+      : `<span class="tag tag-blocked" title="${esc(t('badge.goneTip', k.code))}">${esc(t('badge.gone'))}</span>`;
+  };
+
   function moveBadge(b) {
+    return blockedBadge(b) + moveOnly(b);
+  }
+
+  function moveOnly(b) {
     const m = b.move;
     if (!m) return '';
     if (m.prevRank == null) return `<span class="move new" title="${esc(t('move.newTip', ago(m.at)))}">${esc(t('move.new'))}</span>`;
@@ -956,6 +1033,11 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
 
   function commitLine(b) {
     const c = b.commit;
+    if (b.repoBlocked) {
+      const k = b.repoBlocked;
+      const head = t(k.code === 451 ? 'repo.dmca' : 'repo.gone', ago(k.since));
+      return `<div class="commit blocked"><span class="dot"></span>${esc(head)}${c ? `<span class="src">${esc(t('commit.lastKnown', ago(c.date)))}</span>` : ''}</div>`;
+    }
     if (!c) return `<div class="commit"><span class="dot"></span>${esc(t(b.repo ? 'commit.unknown' : 'commit.noRepo'))}</div>`;
     const when = `<b title="${esc(clock(c.date))}">${esc(ago(c.date))}</b>`;
     if (c.src === 'tracker') return `<div class="commit ${freshness(c.date)}"><span class="dot"></span>${t('commit.push', when)}<span class="src">${esc(t('commit.viaTracker'))}</span></div>`;
@@ -987,6 +1069,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     const g = b.gta || {};
     const tags = [
       b.rt && `<span class="tag tag-rt">RT ${b.rt === 'on' ? 'ON' : 'OFF'}</span>`,
+      runsOnTags(b),
       `<span class="tag">${esc(t('tag.testers', fmt(b.testers || 0)))}</span>`,
       g.fps != null && `<span class="tag">${pct(g.fps)} FPS</span>`,
       g.render != null && `<span class="tag opt">${esc(t('tag.render', Math.round(g.render * 100)))}</span>`,
@@ -1111,10 +1194,10 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     $('#about-version').textContent = d.version ? t('version', d.version) : '';
 
     if (src === 'pw') {
-    let list = [...d.ranked];
+    let list = d.ranked.filter(pwFilter);
     if (view === 'fav') list = list.filter((b) => isFav(b.id));
     if (sort === 'commit') list.sort((a, b) => (ms(b.commit?.date) || 0) - (ms(a.commit?.date) || 0));
-    $('#race').innerHTML = list.length ? list.map(card).join('') : `<li class="empty">${esc(t(view === 'fav' ? 'fav.none' : 'race.empty'))}</li>`;
+    $('#race').innerHTML = list.length ? list.map(card).join('') : `<li class="empty">${esc(t(view === 'fav' ? 'fav.none' : (pwGpu || pwOs) ? 'f.empty' : 'race.empty'))}</li>`;
     $$('#race .effort').forEach((li) => {
       const b = list.find((x) => x.id === li.dataset.id);
       const prev = seen.get(b.id);
@@ -1123,8 +1206,9 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     });
     $$('#race .bar-fill').forEach((el) => fill(el, +el.dataset.w));
 
-    $('#waiting').innerHTML = d.waiting.length
-      ? d.waiting.map((b) => `<li class="hud"><b>${ghUrl(b) ? `<a href="${esc(ghUrl(b))}">${esc(b.name || b.id)}</a>` : esc(b.name || b.id)} ${favBtn(b)}</b>
+    const waiting = d.waiting.filter(pwFilter);
+    $('#waiting').innerHTML = waiting.length
+      ? waiting.map((b) => `<li class="hud"><b>${ghUrl(b) ? `<a href="${esc(ghUrl(b))}">${esc(b.name || b.id)}</a>` : esc(b.name || b.id)} ${favBtn(b)}</b>
           <div class="meter"><i style="width:${Math.min(100, (b.testers || 0) / 25 * 100)}%"></i></div>
           <span>${esc(t('waiting.count', fmt(b.testers || 0)))}</span>
           <span>${b.commit ? `${t('commit.last', esc(ago(b.commit.date)))}${b.commit.message ? ` · ${esc(b.commit.message)}` : ''}` : esc(t(b.repo ? 'commit.unknown' : 'commit.noRepo'))}</span></li>`).join('')
@@ -1172,7 +1256,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
           </div>
           <div class="e-score"><b>${pct(score)}<span>%</span></b><small>${esc(bwStatus(p.status))}</small>${showMove ? spark(p.hist) : ''}</div>
         </div>
-        <div class="tags">${bwStatusTag(p.status)}${bwVendorTag(p.vendor)}${bwVerTag(p)}${p.lowEnd ? `<span class="tag tag-low">${esc(t('bw.lowEnd', p.lowEnd.place))}</span>` : ''}</div>
+        <div class="tags">${bwStatusTag(p.status)}${bwVendorTag(p.vendor)}${p.os ? `<span class="tag tag-os" title="${esc(t('tag.osBw', p.os === 'linux' ? 'Linux' : 'Windows'))}">${p.os === 'linux' ? 'Linux' : 'Windows'}</span>` : ''}${bwVerTag(p)}${p.lowEnd ? `<span class="tag tag-low">${esc(t('bw.lowEnd', p.lowEnd.place))}</span>` : ''}</div>
         <div class="bar"><div class="bar-track"><div class="bar-fill" data-w="${score}"></div></div></div>
         <div class="metrics">${metric('story', m.story)}${metric('stability', m.stability)}${metric('graphics', m.graphics)}${metric('fps', m.fps)}</div>
         ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ''}
@@ -1206,13 +1290,14 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
 
     // Tabs as on the site; the low-end tab has its own order and scores.
     let rows = all.map((p) => ({ p, rank: p.rank, score: p.score }));
-    if (bwTab === 'nvidia' || bwTab === 'amd') rows = rows.filter((r) => r.p.vendor === bwTab).map((r, i) => ({ ...r, rank: i + 1 }));
+    if (bwGpu) rows = rows.filter((r) => r.p.vendor === bwGpu);
+    if (bwOs) rows = rows.filter((r) => (r.p.os || 'windows') === bwOs);
     if (bwTab === 'low') rows = rows.filter((r) => r.p.lowEnd).sort((a, b) => a.p.lowEnd.place - b.p.lowEnd.place).map((r) => ({ ...r, rank: r.p.lowEnd.place, score: r.p.lowEnd.score }));
     if (bwView === 'fav') rows = rows.filter((r) => isFav(r.p.id));
     if (bwSort === 'commit') rows.sort((a, b) => (ms(b.p.commit?.date) || 0) - (ms(a.p.commit?.date) || 0));
     $('#bw-race').innerHTML = rows.length
       ? rows.map((r) => bwCard(r.p, r.rank, r.score, bwTab === 'all')).join('')
-      : `<li class="empty">${esc(t(bwView === 'fav' ? 'fav.none' : 'bw.empty'))}</li>`;
+      : `<li class="empty">${esc(t(bwView === 'fav' ? 'fav.none' : (bwGpu || bwOs) ? 'f.empty' : 'bw.empty'))}</li>`;
     $$('#bw-race .effort').forEach((li) => {
       const r = rows.find((x) => x.p.id === li.dataset.id);
       const prev = seen.get(r.p.id);
@@ -1380,6 +1465,10 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   chipGroup('#sort', 'sort', (v) => { sort = v; });
   chipGroup('#view', 'view', (v) => { view = v; });
   chipGroup('#bw-tab', 'tab', (v) => { bwTab = v; });
+  chipGroup('#pw-gpu', 'gpu', (v) => { pwGpu = v; });
+  chipGroup('#pw-os', 'os', (v) => { pwOs = v; });
+  chipGroup('#bw-gpu', 'gpu', (v) => { bwGpu = v; });
+  chipGroup('#bw-os', 'os', (v) => { bwOs = v; });
   chipGroup('#wt-tier', 'tier', (v) => { wtTier = v; });
   chipGroup('#wt-view', 'view', (v) => { wtView = v; });
   chipGroup('#wt-sort', 'sort', (v) => { wtSort = v; });

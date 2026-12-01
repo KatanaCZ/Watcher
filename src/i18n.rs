@@ -96,6 +96,9 @@ fn template(lang: Lang, key: &str) -> Option<&'static str> {
         "err.bw.noprojects" => ("builds.js no longer contains the “projects” list.", "builds.js ne contient plus la liste « projects »."),
         "err.bw.noscore" => ("No readable score in builds.js (“score” field missing).", "Aucun score lisible dans builds.js (champ « score » introuvable)."),
         "toast.bw.body" => ("Scores rewritten, ranking unchanged", "Scores réécrits, classement inchangé"),
+        "repo.blocked" => ("{0}: repository blocked by GitHub for legal reasons (HTTP 451, usually a DMCA takedown)", "{0} : dépôt bloqué par GitHub pour raisons légales (HTTP 451, en général une demande DMCA)"),
+        "repo.gone" => ("{0}: repository no longer found on GitHub (HTTP {1})", "{0} : dépôt introuvable sur GitHub (HTTP {1})"),
+        "repo.back" => ("{0}: repository available again on GitHub", "{0} : dépôt de nouveau disponible sur GitHub"),
         "mass" => ("Massive ranking change: notifications held for this update", "Changement massif du classement : notifications suspendues pour cette mise à jour"),
         // errors
         "err.notfound" => ("{0} can no longer be found on the site (HTTP {1}).", "{0} est introuvable sur le site (HTTP {1})."),

@@ -313,7 +313,18 @@ struct Saved {
     wt_sig: String,
     /// lowercase repo -> last time GitHub was asked about it (rotation when the request budget is short).
     gh_seen: HashMap<String, u64>,
+    /// lowercase repo -> taken down (HTTP 451, usually DMCA) or gone (404 / 410). Re-checked once a day.
+    gh_blocked: HashMap<String, Blocked>,
 }
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Blocked {
+    code: u16,
+    since: u64,
+}
+
+/// How often a taken-down or missing repository is asked about again.
+const BLOCKED_RECHECK: u64 = 24 * 3600;
 
 impl Saved {
     fn path() -> PathBuf {
@@ -415,6 +426,65 @@ fn mode_view(id: &str, b: &Value, mode: &str) -> Option<Value> {
     Some(Value::Object(v))
 }
 
+// ---------- where a PortWatch build runs (mirrors the site's labGpus / labSystems) ----------
+
+/// Reports a brand or system needs before it is labelled (site: LAB_GPU_MIN_REPORTS).
+const PW_MIN_REPORTS: f64 = 5.0;
+/// It "works" at this share of the best brand's / system's frame rate or more (site: LAB_GPU_SHARE).
+const PW_WORKS_SHARE: f64 = 0.5;
+/// Builds that run on one system only, whatever the reports say (site: LAB_PLATFORMS).
+const PW_ONLY_ON: [(&str, &str); 2] = [("victory-xmem", "Linux"), ("vktory", "Linux")];
+
+/// One label per brand or system with enough reports: judged with RT off when it has enough reports
+/// there, else with RT on, against the best one in that same mode.
+fn pw_runs_on_key(b: &Value, key: &str, names: &[&str]) -> Vec<Value> {
+    let mut rows: Vec<(&str, Vec<(&str, f64, f64)>)> = Vec::new();
+    let mut best: HashMap<&str, f64> = HashMap::new();
+    for m in ["off", "on"] {
+        let src = if b["rt"].as_str() == Some(m) { b } else { &b["modes"][m] };
+        let mut row = Vec::new();
+        for n in names {
+            let x = &src[key][*n];
+            if let (Some(r), Some(fps)) = (f(&x["reports"]), f(&x["fps"])) {
+                if r >= PW_MIN_REPORTS {
+                    row.push((*n, fps, r));
+                    let e = best.entry(m).or_insert(fps);
+                    if fps > *e {
+                        *e = fps;
+                    }
+                }
+            }
+        }
+        rows.push((m, row));
+    }
+    let mut out: Vec<(bool, f64, Value)> = Vec::new();
+    for n in names {
+        if let Some((m, (_, fps, reports))) = rows.iter().find_map(|(m, row)| row.iter().find(|(x, ..)| x == n).map(|r| (*m, *r))) {
+            let works = fps >= best.get(m).copied().unwrap_or(0.0) * PW_WORKS_SHARE;
+            out.push((works, reports, json!({ "name": n, "works": works, "fps": fps, "reports": reports })));
+        }
+    }
+    out.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    out.into_iter().map(|(_, _, v)| v).collect()
+}
+
+/// `{ gpus: [...], systems: [...] }` for a PortWatch build. A build with no measured Windows label is
+/// assumed to be a Windows build, as on the site.
+fn pw_runs_on(b: &Value, id: &str) -> Value {
+    let gpus = pw_runs_on_key(b, "byVendor", &["AMD", "NVIDIA", "Intel"]);
+    let systems = match PW_ONLY_ON.iter().find(|(k, _)| *k == id) {
+        Some((_, only)) => vec![json!({ "name": only, "works": true, "only": true })],
+        None => {
+            let mut v = pw_runs_on_key(b, "byOs", &["Windows", "Linux"]);
+            if !v.iter().any(|x| x["name"] == "Windows") {
+                v.insert(0, json!({ "name": "Windows", "works": true, "assumed": true }));
+            }
+            v
+        }
+    };
+    json!({ "gpus": gpus, "systems": systems })
+}
+
 fn score_of(v: &Value) -> f64 {
     f(&v["lab"]["score"]).unwrap_or(0.0)
 }
@@ -440,7 +510,15 @@ fn rank_builds(c: &Value) -> (Vec<Value>, Vec<Value>) {
         if b.get("status").and_then(Value::as_str).unwrap_or("testing") != "testing" {
             continue;
         }
-        let views: Vec<Value> = ["on", "off"].iter().filter_map(|m| mode_view(id, b, m)).collect();
+        let runs_on = pw_runs_on(b, id);
+        let views: Vec<Value> = ["on", "off"]
+            .iter()
+            .filter_map(|m| mode_view(id, b, m))
+            .map(|mut v| {
+                v["runsOn"] = runs_on.clone();
+                v
+            })
+            .collect();
         let mut enough: Vec<&Value> = views.iter().filter(|v| testers_of(v) >= MIN_TESTERS).collect();
         enough.sort_by(|a, b| by_score(a, b));
         if let Some(best) = enough.first() {
@@ -448,6 +526,7 @@ fn rank_builds(c: &Value) -> (Vec<Value>, Vec<Value>) {
         } else {
             let mut w = b.as_object().cloned().unwrap_or_default();
             w.insert("id".into(), json!(id));
+            w.insert("runsOn".into(), runs_on.clone());
             w.remove("modes");
             w.insert("testers".into(), json!(views.iter().map(testers_of).fold(0.0, f64::max)));
             waiting.push(Value::Object(w));
@@ -974,6 +1053,12 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
     } else {
         ((55 * cfg.github_interval_min / 60) as usize).clamp(5, 55)
     };
+    // Taken-down or missing repositories are only asked about again once a day.
+    let t0 = now();
+    repos.retain(|r| {
+        let key = r.repo.to_lowercase();
+        !st.gh_blocked.contains_key(&key) || t0.saturating_sub(st.gh_seen.get(&key).copied().unwrap_or(0)) >= BLOCKED_RECHECK
+    });
     repos.sort_by_key(|r| st.gh_seen.get(&r.repo.to_lowercase()).copied().unwrap_or(0));
     repos.truncate(budget);
     let mut news = Vec::new();
@@ -984,8 +1069,15 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
         let etag = st.commits.get(&key).and_then(|c| c.etag.clone());
         let url = format!("https://api.github.com/repos/{repo}/commits?per_page=1");
         match get(agent, &url, etag.as_deref(), cfg.github_token.as_deref()) {
-            Ok(None) => {}
+            Ok(None) => {
+                if st.gh_blocked.remove(&key).is_some() {
+                    st.log_src("", "commit", Some(&id), Msg::new("repo.back", [name.clone()]));
+                }
+            }
             Ok(Some((body, etag))) => {
+                if st.gh_blocked.remove(&key).is_some() {
+                    st.log_src("", "commit", Some(&id), Msg::new("repo.back", [name.clone()]));
+                }
                 let Ok(arr) = serde_json::from_str::<Value>(&body) else { continue };
                 let Some(c) = arr.get(0) else { continue };
                 let commit = Commit {
@@ -1014,8 +1106,23 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
                     st.github_msg = Some(Msg::plain("gh.badtoken"));
                     break;
                 }
-                if !e.contains("404") && !e.contains("409") {
-                    st.github_msg = Some(Msg::new("gh.other", [e]));
+                // 451: blocked for legal reasons (usually a DMCA takedown); 404 / 410: deleted or made private.
+                // That is news about the build, not a Watcher problem: mark the repository, no banner.
+                let code = e.strip_prefix("HTTP ").and_then(|c| c.parse::<u16>().ok());
+                match code {
+                    Some(c @ (451 | 404 | 410)) => {
+                        if !st.gh_blocked.contains_key(&key) {
+                            let msg = if c == 451 { Msg::new("repo.blocked", [name.clone()]) } else { Msg::new("repo.gone", [name.clone(), c.to_string()]) };
+                            st.log_src("", "error", Some(&id), msg.clone());
+                            // Notify only a takedown that happened while Watcher was following it, not old ones.
+                            if st.commits.contains_key(&key) {
+                                news.push(Change { srcs: srcs.clone(), id: id.clone(), kind: Kind::Commit, msg, rank, prev_rank: None, rank_moved: false, score_delta: 0.0 });
+                            }
+                            st.gh_blocked.insert(key.clone(), Blocked { code: c, since: now() });
+                        }
+                    }
+                    Some(409) => {} // empty repository
+                    _ => st.github_msg = Some(Msg::new("gh.other", [e])),
                 }
             }
         }
@@ -1350,6 +1457,13 @@ fn prune(st: &mut Saved, present: &[String]) {
     st.gh_seen.retain(|_, at| t.saturating_sub(*at) < HIST_KEEP);
 }
 
+/// Adds `repoBlocked` to a card whose repository GitHub took down or no longer has.
+fn mark_blocked(st: &Saved, repo: Option<&str>, o: &mut Map<String, Value>) {
+    if let Some(b) = repo.and_then(|r| st.gh_blocked.get(&r.to_lowercase())) {
+        o.insert("repoBlocked".into(), json!({ "code": b.code, "since": b.since }));
+    }
+}
+
 fn hist_of(st: &Saved, key: &str) -> Value {
     json!(st.hist.get(key).cloned().unwrap_or_default())
 }
@@ -1364,6 +1478,7 @@ fn wt_payload(st: &Saved, cfg: &Config, t: u64) -> Value {
             let o = v.as_object_mut().unwrap();
             o.insert("rank".into(), json!(i + 1));
             o.insert("hist".into(), hist_of(st, &id));
+            mark_blocked(st, repo.as_deref(), o);
             if let Some(m) = st.wt_moves.get(&id).filter(|m| t.saturating_sub(m.at) < MOVE_TTL) {
                 o.insert("move".into(), json!({ "prevRank": m.prev_rank, "prevScore": m.prev_score, "at": m.at }));
             }
@@ -1394,6 +1509,7 @@ fn payload(cfg: &Config, st: &Saved, busy: bool) -> String {
         }
         o.insert("hist".into(), hist_of(st, &format!("pw:{id}")));
         let repo = o.get("repo").and_then(Value::as_str).filter(|r| valid_repo(r)).map(str::to_lowercase);
+        mark_blocked(st, repo.as_deref(), o);
         if let Some(repo) = repo {
             if let Some(c) = st.commits.get(&repo) {
                 o.insert("commit".into(), json!({ "date": c.date, "sha": c.sha, "message": c.message, "url": c.url, "src": "github" }));
@@ -1454,6 +1570,7 @@ fn bw_payload(st: &Saved, t: u64) -> Value {
             let o = v.as_object_mut().unwrap();
             o.insert("rank".into(), json!(i + 1));
             o.insert("hist".into(), hist_of(st, &id));
+            mark_blocked(st, repo.as_deref(), o);
             if let Some(m) = st.bw.moves.get(&id).filter(|m| t.saturating_sub(m.at) < MOVE_TTL) {
                 o.insert("move".into(), json!({ "prevRank": m.prev_rank, "prevScore": m.prev_score, "at": m.at }));
             }
@@ -1480,6 +1597,10 @@ fn bw_payload(st: &Saved, t: u64) -> Value {
 
 pub fn run(cfg: SharedConfig, send: impl Fn(String), rx: Receiver<Cmd>) {
     let mut st = Saved::load();
+    // Older versions showed a taken-down repository (HTTP 451 / 404 / 410) as a GitHub error banner.
+    if st.github_msg.as_ref().is_some_and(|m| m.code == "gh.other" && m.args.iter().any(|a| ["HTTP 451", "HTTP 404", "HTTP 410"].contains(&a.as_str()))) {
+        st.github_msg = None;
+    }
     let agent = agent();
     let snapshot = || cfg.lock().map(|c| c.clone()).unwrap_or_default();
     send(payload(&snapshot(), &st, true));
