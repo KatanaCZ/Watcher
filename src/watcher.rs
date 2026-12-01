@@ -1,5 +1,5 @@
-//! Background worker: polls PortWatch data and GitHub, diffs against the last
-//! saved state, raises Windows toasts and hands a JSON payload to the UI.
+//! Background worker: polls PortWatch VI, BuildWatch and GitHub, diffs against the
+//! last saved state, raises Windows toasts and hands a JSON payload to the UI.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -17,7 +17,15 @@ const BASE: &str = "https://portwatch-vi.xyz/data/";
 fn base() -> String {
     std::env::var("WATCHER_DATA_BASE").unwrap_or_else(|_| BASE.to_string())
 }
-const UA: &str = "portwatch-watcher/0.2";
+const BW_URL: &str = "https://buildwatch.online/builds.js";
+
+/// BuildWatch data URL, overridable with WATCHER_BW_URL (for testing error screens).
+fn bw_url() -> String {
+    std::env::var("WATCHER_BW_URL").unwrap_or_else(|_| BW_URL.to_string())
+}
+const UA: &str = "watcher/1.1";
+const PW_NAME: &str = "PortWatch VI";
+const BW_NAME: &str = "BuildWatch";
 /// Testers a build needs in one ray-tracing mode before that mode is ranked (site: LAB_MIN_TESTERS).
 const MIN_TESTERS: f64 = 25.0;
 const MAX_EVENTS: usize = 80;
@@ -80,6 +88,15 @@ pub struct Config {
     pub show_waiting: bool,
     /// "auto" (Windows language), "en" or "fr".
     pub language: String,
+    // sources
+    /// Follow PortWatch VI / BuildWatch at all.
+    pub pw_enabled: bool,
+    pub bw_enabled: bool,
+    /// Send notifications for each site.
+    pub notify_pw: bool,
+    pub notify_bw: bool,
+    /// Site shown in the window: "pw" or "bw".
+    pub view: String,
 }
 
 impl Default for Config {
@@ -110,6 +127,11 @@ impl Default for Config {
             glow: true,
             show_waiting: true,
             language: "auto".into(),
+            pw_enabled: true,
+            bw_enabled: true,
+            notify_pw: true,
+            notify_bw: true,
+            view: "pw".into(),
         }
     }
 }
@@ -150,6 +172,18 @@ impl Config {
             self.sound = "Default".into();
         }
         self.github_token = self.github_token.map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
+        if !self.pw_enabled && !self.bw_enabled {
+            self.pw_enabled = true;
+        }
+        if !["pw", "bw"].contains(&self.view.as_str()) {
+            self.view = "pw".into();
+        }
+        if self.view == "pw" && !self.pw_enabled {
+            self.view = "bw".into();
+        }
+        if self.view == "bw" && !self.bw_enabled {
+            self.view = "pw".into();
+        }
         if !["auto", "en", "fr"].contains(&self.language.as_str()) {
             self.language = "auto".into();
         }
@@ -205,6 +239,36 @@ struct Ev {
     code: Option<String>,
     #[serde(default)]
     args: Vec<String>,
+    /// "pw" or "bw" ("" = a shared event, such as a commit).
+    #[serde(default = "default_src")]
+    src: String,
+}
+
+fn default_src() -> String {
+    "pw".into()
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct BwRank {
+    rank: usize,
+    score: f64,
+    #[serde(default)]
+    status: String,
+}
+
+/// Everything Watcher keeps about BuildWatch.
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
+struct BwState {
+    etag: Option<String>,
+    /// Parsed builds.js, without the heavy fields (images, long details).
+    data: Option<Value>,
+    ranks: HashMap<String, BwRank>,
+    moves: HashMap<String, Move>,
+    checked_at: u64,
+    ok_at: u64,
+    error_msg: Option<Msg>,
+    fault: Option<Fault>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -237,6 +301,7 @@ struct Saved {
     warning_msg: Option<Msg>,
     /// Last successful read of the site's data.
     ok_at: u64,
+    bw: BwState,
 }
 
 impl Saved {
@@ -255,7 +320,10 @@ impl Saved {
         }
     }
     fn log(&mut self, kind: &str, id: Option<&str>, msg: Msg) {
-        self.events.insert(0, Ev { t: now(), kind: kind.into(), text: msg.text, id: id.map(String::from), code: Some(msg.code), args: msg.args });
+        self.log_src("pw", kind, id, msg);
+    }
+    fn log_src(&mut self, src: &str, kind: &str, id: Option<&str>, msg: Msg) {
+        self.events.insert(0, Ev { t: now(), kind: kind.into(), text: msg.text, id: id.map(String::from), code: Some(msg.code), args: msg.args, src: src.into() });
         self.events.truncate(MAX_EVENTS);
     }
 }
@@ -391,6 +459,8 @@ enum Kind {
 
 /// One change, with what the notification filters need.
 struct Change {
+    /// Sites this change belongs to ("pw", "bw"; a commit can belong to both).
+    srcs: Vec<&'static str>,
     id: String,
     kind: Kind,
     msg: Msg,
@@ -413,7 +483,12 @@ fn wanted(cfg: &Config, c: &Change) -> bool {
         (a, b) => a.or(b),
     };
     let top = cfg.top_n == 0 || best.is_some_and(|r| r <= cfg.top_n);
-    by_kind && fav && top
+    let site = c.srcs.iter().any(|s| match *s {
+        "pw" => cfg.notify_pw && cfg.pw_enabled,
+        "bw" => cfg.notify_bw && cfg.bw_enabled,
+        _ => true,
+    });
+    by_kind && fav && top && site
 }
 
 /// Appends one line to watcher.log in the data folder.
@@ -472,6 +547,11 @@ pub fn toast(cfg: &Config, title: &str, lines: &[String]) -> Result<(), String> 
     r
 }
 
+/// "PortWatch VI · Le classement a bougé"
+fn src_title(site: &str, key: &str) -> String {
+    format!("{site} · {}", i18n::t(key))
+}
+
 fn toast_changes(cfg: &Config, title: &str, changes: &[Change]) {
     let lines: Vec<String> = changes.iter().filter(|c| wanted(cfg, c)).map(|c| c.msg.text.clone()).collect();
     let _ = toast(cfg, title, &lines);
@@ -497,7 +577,10 @@ fn classify(file: &str, e: String) -> Failure {
         Some(code @ (404 | 410)) => Failure::Format(Msg::new("err.notfound", [file.to_string(), code.to_string()])),
         Some(code @ (401 | 403)) => Failure::Format(Msg::new("err.forbidden", [file.to_string(), code.to_string()])),
         Some(code) => Failure::Network(Msg::new("err.server", [code])),
-        None => Failure::Network(Msg::new("err.unreachable", [e])),
+        None => {
+            let host = if file == "builds.js" { "buildwatch.online" } else { "portwatch-vi.xyz" };
+            Failure::Network(Msg::new("err.unreachable", [host.to_string(), e]))
+        }
     }
 }
 
@@ -545,6 +628,7 @@ fn check_data(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) -> Result<(), F
             match st.ranks.get(&id).copied() {
                 None if !first_run => {
                     changes.push(Change {
+                        srcs: vec!["pw"],
                         id: id.clone(),
                         kind: Kind::New,
                         msg: Msg::new("rank.new", [name.clone(), rank.to_string(), pct(score)]),
@@ -564,6 +648,7 @@ fn check_data(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) -> Result<(), F
                         parts.push(format!("{}% → {}%", pct(p.score), pct(score)));
                     }
                     changes.push(Change {
+                        srcs: vec!["pw"],
                         id: id.clone(),
                         kind: Kind::Move,
                         msg: Msg::new("rank.move", [name.clone(), parts.join(", ")]),
@@ -584,6 +669,7 @@ fn check_data(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) -> Result<(), F
                 if !new_ranks.contains_key(id) {
                     let name = old_names.get(id).cloned().unwrap_or_else(|| id.clone());
                     changes.push(Change {
+                        srcs: vec!["pw"],
                         id: id.clone(),
                         kind: Kind::Left,
                         msg: Msg::new("rank.left", [name.clone(), r.rank.to_string()]),
@@ -600,15 +686,15 @@ fn check_data(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) -> Result<(), F
         }
         if old_updated.is_some() && old_updated != new_updated {
             st.log("update", None, Msg::plain("update.lab"));
-            if changes.is_empty() && cfg.notify_every_update {
-                let _ = toast(cfg, &i18n::t("toast.data"), &[i18n::t("toast.data.body")]);
+            if changes.is_empty() && cfg.notify_every_update && cfg.notify_pw {
+                let _ = toast(cfg, &src_title(PW_NAME, "toast.data"), &[i18n::t("toast.data.body")]);
             }
         }
         if mass_change {
             st.log("error", None, Msg::plain("mass"));
             log_line(&format!("mass change: {} ranked builds before, {} now", st.ranks.len(), ranked.len()));
         } else {
-            toast_changes(cfg, &i18n::t("toast.moved"), &changes);
+            toast_changes(cfg, &src_title(PW_NAME, "toast.moved"), &changes);
         }
         st.ranks = new_ranks;
         st.community = Some(new);
@@ -638,8 +724,8 @@ fn check_data(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) -> Result<(), F
         let upd = tr["updated"].as_str().map(String::from);
         if st.tracker_updated.is_some() && st.tracker_updated != upd {
             st.log("update", None, Msg::plain("update.tracker"));
-            if cfg.notify_every_update {
-                let _ = toast(cfg, &i18n::t("toast.site"), &[i18n::t("toast.site.body")]);
+            if cfg.notify_every_update && cfg.notify_pw {
+                let _ = toast(cfg, &src_title(PW_NAME, "toast.site"), &[i18n::t("toast.site.body")]);
             }
         }
         st.tracker_updated = upd;
@@ -653,22 +739,225 @@ fn check_data(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) -> Result<(), F
     Ok(())
 }
 
+// ---------- BuildWatch ----------
+
+/// "https://github.com/owner/repo[/...]" -> "owner/repo".
+fn repo_from_url(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://github.com/")?;
+    let mut parts = rest.split('/');
+    let (owner, name) = (parts.next()?, parts.next()?.trim_end_matches(".git"));
+    let repo = format!("{owner}/{name}");
+    valid_repo(&repo).then_some(repo)
+}
+
+/// Stable id of a BuildWatch build: its repository, or its name when it has none.
+fn bw_id(p: &Value) -> String {
+    match p["url"].as_str().and_then(repo_from_url) {
+        Some(r) => format!("bw:{}", r.to_lowercase()),
+        None => format!("bw:n:{}", p["name"].as_str().unwrap_or("?").to_lowercase()),
+    }
+}
+
+/// builds.js is `window.BUILDWATCH_DATA = { ...JSON... };`: take the object and check its shape.
+fn bw_parse(body: &str) -> Result<Value, Msg> {
+    let start = body.find("BUILDWATCH_DATA").map_or(0, |i| i);
+    let json_err = |e: String| Msg::new("err.json", ["builds.js".to_string(), e]);
+    let (Some(a), Some(b)) = (body[start..].find('{').map(|i| i + start), body.rfind('}')) else {
+        return Err(json_err("no JSON object".into()));
+    };
+    if b < a {
+        return Err(json_err("no JSON object".into()));
+    }
+    let mut v: Value = serde_json::from_str(&body[a..=b]).map_err(|e| json_err(e.to_string()))?;
+    let projects = v
+        .get_mut("projects")
+        .and_then(Value::as_array_mut)
+        .filter(|p| !p.is_empty())
+        .ok_or_else(|| Msg::plain("err.bw.noprojects"))?;
+    for p in projects.iter_mut() {
+        if let Some(o) = p.as_object_mut() {
+            o.remove("images");
+            o.remove("details");
+        }
+    }
+    if !projects.iter().any(|p| f(&p["score"]).is_some()) {
+        return Err(Msg::plain("err.bw.noscore"));
+    }
+    Ok(v)
+}
+
+/// Builds ranked by score, as on the site's "All" tab, each with its id and repository.
+fn bw_ranked(v: &Value) -> Vec<Value> {
+    let mut list: Vec<Value> = v["projects"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|p| f(&p["score"]).is_some())
+        .map(|p| {
+            let mut p = p.clone();
+            let id = bw_id(&p);
+            let repo = p["url"].as_str().and_then(repo_from_url);
+            if let Some(o) = p.as_object_mut() {
+                o.insert("id".into(), json!(id));
+                o.insert("repo".into(), json!(repo));
+            }
+            p
+        })
+        .collect();
+    // Stable sort: equal scores keep the site's order.
+    list.sort_by(|a, b| f(&b["score"]).unwrap_or(0.0).total_cmp(&f(&a["score"]).unwrap_or(0.0)));
+    list
+}
+
+fn check_bw(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) -> Result<(), Failure> {
+    let fetched = get(agent, &bw_url(), st.bw.etag.as_deref(), None).map_err(|e| classify("builds.js", e))?;
+    let Some((body, etag)) = fetched else { return Ok(()) };
+    let new = bw_parse(&body).map_err(Failure::Format)?;
+    st.bw.etag = etag;
+    let old_updated = st.bw.data.as_ref().and_then(|d| d["updated"].as_str().map(String::from));
+    let new_updated = new["updated"].as_str().map(String::from);
+    let ranked = bw_ranked(&new);
+    let first_run = st.bw.ranks.is_empty();
+    let mass_change = st.bw.ranks.len() >= 4 && ranked.len() * 2 < st.bw.ranks.len();
+    let t = now();
+    let mut changes = Vec::new();
+    let mut new_ranks = HashMap::new();
+    for (i, v) in ranked.iter().enumerate() {
+        let id = v["id"].as_str().unwrap_or_default().to_string();
+        let (rank, score) = (i + 1, f(&v["score"]).unwrap_or(0.0));
+        let status = v["status"].as_str().unwrap_or_default().to_string();
+        let name = v["name"].as_str().unwrap_or("?").to_string();
+        match st.bw.ranks.get(&id).cloned() {
+            None if !first_run => {
+                changes.push(Change {
+                    srcs: vec!["bw"],
+                    id: id.clone(),
+                    kind: Kind::New,
+                    msg: Msg::new("rank.new", [name.clone(), rank.to_string(), pct(score)]),
+                    rank: Some(rank),
+                    prev_rank: None,
+                    rank_moved: true,
+                    score_delta: score,
+                });
+                st.bw.moves.insert(id.clone(), Move { prev_rank: None, prev_score: None, at: t });
+            }
+            Some(p) if p.rank != rank || (p.score - score).abs() >= LOG_SCORE_DELTA || (!p.status.is_empty() && p.status != status) => {
+                let mut parts = Vec::new();
+                if p.rank != rank {
+                    parts.push(format!("#{} → #{}", p.rank, rank));
+                }
+                if (p.score - score).abs() >= LOG_SCORE_DELTA {
+                    parts.push(format!("{}% → {}%", pct(p.score), pct(score)));
+                }
+                let status_moved = !p.status.is_empty() && p.status != status;
+                if status_moved {
+                    parts.push(format!("{} → {}", p.status, status));
+                }
+                changes.push(Change {
+                    srcs: vec!["bw"],
+                    id: id.clone(),
+                    kind: Kind::Move,
+                    msg: Msg::new("rank.move", [name.clone(), parts.join(", ")]),
+                    rank: Some(rank),
+                    prev_rank: Some(p.rank),
+                    rank_moved: p.rank != rank || status_moved,
+                    score_delta: score - p.score,
+                });
+                st.bw.moves.insert(id.clone(), Move { prev_rank: Some(p.rank), prev_score: Some(p.score), at: t });
+            }
+            _ => {}
+        }
+        new_ranks.insert(id, BwRank { rank, score, status });
+    }
+    let old_names: HashMap<String, String> = st
+        .bw
+        .data
+        .as_ref()
+        .map(|d| bw_ranked(d).iter().map(|v| (v["id"].as_str().unwrap_or_default().to_string(), v["name"].as_str().unwrap_or("?").to_string())).collect())
+        .unwrap_or_default();
+    for (id, r) in &st.bw.ranks {
+        if !new_ranks.contains_key(id) {
+            let name = old_names.get(id).cloned().unwrap_or_else(|| id.clone());
+            changes.push(Change {
+                srcs: vec!["bw"],
+                id: id.clone(),
+                kind: Kind::Left,
+                msg: Msg::new("rank.left", [name, r.rank.to_string()]),
+                rank: None,
+                prev_rank: Some(r.rank),
+                rank_moved: true,
+                score_delta: 0.0,
+            });
+        }
+    }
+    for c in &changes {
+        st.log_src("bw", "rank", Some(&c.id), c.msg.clone());
+    }
+    if old_updated.is_some() && old_updated != new_updated {
+        st.log_src("bw", "update", None, Msg::plain("update.bw"));
+        if changes.is_empty() && cfg.notify_every_update && cfg.notify_bw {
+            let _ = toast(cfg, &src_title(BW_NAME, "toast.data"), &[i18n::t("toast.bw.body")]);
+        }
+    }
+    if mass_change {
+        st.log_src("bw", "error", None, Msg::plain("mass"));
+        log_line(&format!("buildwatch mass change: {} ranked builds before, {} now", st.bw.ranks.len(), ranked.len()));
+    } else {
+        toast_changes(cfg, &src_title(BW_NAME, "toast.moved"), &changes);
+    }
+    st.bw.ranks = new_ranks;
+    st.bw.data = Some(new);
+    Ok(())
+}
+
+/// One repository to check, with the builds (from either site) that point at it.
+struct RepoRef {
+    repo: String,
+    id: String,
+    name: String,
+    rank: Option<usize>,
+    srcs: Vec<&'static str>,
+}
+
 fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
-    let Some(c) = st.community.clone() else { return };
-    let (ranked, waiting) = rank_builds(&c);
-    // (repo, build id, build name, rank)
-    let mut repos: Vec<(String, String, String, Option<usize>)> = Vec::new();
-    let entries = ranked.iter().enumerate().map(|(i, v)| (v, Some(i + 1))).chain(waiting.iter().map(|v| (v, None)));
-    for (v, rank) in entries {
-        if let Some(r) = repo_of(v) {
-            if !repos.iter().any(|(x, ..)| x.eq_ignore_ascii_case(&r)) {
-                repos.push((r, id_of(v), name_of(v), rank));
+    let mut repos: Vec<RepoRef> = Vec::new();
+    let mut add = |repo: String, id: String, name: String, rank: Option<usize>, src: &'static str| {
+        match repos.iter_mut().find(|r| r.repo.eq_ignore_ascii_case(&repo)) {
+            Some(r) => {
+                if !r.srcs.contains(&src) {
+                    r.srcs.push(src);
+                }
+                r.rank = match (r.rank, rank) {
+                    (Some(a), Some(b)) => Some(a.min(b)),
+                    (a, b) => a.or(b),
+                };
+            }
+            None => repos.push(RepoRef { repo, id, name, rank, srcs: vec![src] }),
+        }
+    };
+    if cfg.pw_enabled {
+        if let Some(c) = st.community.as_ref() {
+            let (ranked, waiting) = rank_builds(c);
+            let entries = ranked.iter().enumerate().map(|(i, v)| (v, Some(i + 1))).chain(waiting.iter().map(|v| (v, None)));
+            for (v, rank) in entries {
+                if let Some(r) = repo_of(v) {
+                    add(r, id_of(v), name_of(v), rank, "pw");
+                }
+            }
+        }
+    }
+    if cfg.bw_enabled {
+        if let Some(d) = st.bw.data.as_ref() {
+            for (i, v) in bw_ranked(d).iter().enumerate() {
+                if let Some(r) = v["repo"].as_str() {
+                    add(r.to_string(), v["id"].as_str().unwrap_or_default().to_string(), v["name"].as_str().unwrap_or("?").to_string(), Some(i + 1), "bw");
+                }
             }
         }
     }
     let mut news = Vec::new();
     st.github_msg = None;
-    for (repo, id, name, rank) in repos {
+    for RepoRef { repo, id, name, rank, srcs } in repos {
         let key = repo.to_lowercase();
         let etag = st.commits.get(&key).and_then(|c| c.etag.clone());
         let url = format!("https://api.github.com/repos/{repo}/commits?per_page=1");
@@ -687,8 +976,8 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
                 if let Some(old) = st.commits.get(&key) {
                     if old.sha != commit.sha {
                         let msg = Msg::new("commit", [name.clone(), commit.message.clone()]);
-                        st.log("commit", Some(&id), msg.clone());
-                        news.push(Change { id: id.clone(), kind: Kind::Commit, msg, rank, prev_rank: None, rank_moved: false, score_delta: 0.0 });
+                        st.log_src("", "commit", Some(&id), msg.clone());
+                        news.push(Change { srcs, id: id.clone(), kind: Kind::Commit, msg, rank, prev_rank: None, rank_moved: false, score_delta: 0.0 });
                     }
                 }
                 st.commits.insert(key, commit);
@@ -765,7 +1054,48 @@ fn payload(cfg: &Config, st: &Saved, busy: bool) -> String {
     out.insert("dataDir".into(), json!(data_dir().to_string_lossy()));
     out.insert("version".into(), json!(env!("CARGO_PKG_VERSION")));
     out.insert("toastsBlocked".into(), json!(crate::win::toasts_blocked(APP_ID)));
+    out.insert("bw".into(), bw_payload(st, t));
     Value::Object(out).to_string()
+}
+
+fn bw_payload(st: &Saved, t: u64) -> Value {
+    let data = st.bw.data.clone().unwrap_or(Value::Null);
+    // Low-end tab: the site's own order and scores for a few builds.
+    let low: Vec<(String, f64)> = data["lowEndRanking"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|e| Some((e["url"].as_str()?.to_string(), f(&e["score"]).unwrap_or(0.0))))
+        .collect();
+    let ranked: Vec<Value> = bw_ranked(&data)
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut v)| {
+            let id = v["id"].as_str().unwrap_or_default().to_string();
+            let url = v["url"].as_str().unwrap_or_default().to_string();
+            let repo = v["repo"].as_str().map(str::to_lowercase);
+            let o = v.as_object_mut().unwrap();
+            o.insert("rank".into(), json!(i + 1));
+            if let Some(m) = st.bw.moves.get(&id).filter(|m| t.saturating_sub(m.at) < MOVE_TTL) {
+                o.insert("move".into(), json!({ "prevRank": m.prev_rank, "prevScore": m.prev_score, "at": m.at }));
+            }
+            if let Some(c) = repo.and_then(|r| st.commits.get(&r)) {
+                o.insert("commit".into(), json!({ "date": c.date, "sha": c.sha, "message": c.message, "url": c.url, "src": "github" }));
+            }
+            if let Some(place) = low.iter().position(|(u, _)| *u == url) {
+                o.insert("lowEnd".into(), json!({ "place": place + 1, "score": low[place].1 }));
+            }
+            v
+        })
+        .collect();
+    json!({
+        "updated": data["updated"],
+        "checkedAt": st.bw.checked_at,
+        "okAt": st.bw.ok_at,
+        "error": st.bw.error_msg,
+        "fault": st.bw.fault,
+        "ranked": ranked,
+    })
 }
 
 // ---------- loop ----------
@@ -779,7 +1109,36 @@ pub fn run(cfg: SharedConfig, send: impl Fn(String), rx: Receiver<Cmd>) {
     let mut forced = false;
     loop {
         let c = snapshot();
-        if fetch {
+        if fetch && c.bw_enabled {
+            match check_bw(&agent, &c, &mut st) {
+                Ok(()) => {
+                    if st.bw.fault.take().is_some() {
+                        st.log_src("bw", "update", None, Msg::plain("update.recovered"));
+                        log_line("buildwatch format fault cleared");
+                    }
+                    st.bw.error_msg = None;
+                    st.bw.ok_at = now();
+                }
+                Err(Failure::Network(m)) => st.bw.error_msg = Some(m),
+                Err(Failure::Format(m)) => {
+                    st.bw.error_msg = None;
+                    if st.bw.fault.is_none() {
+                        log_line(&format!("buildwatch format fault: {}", m.text));
+                        st.log_src("bw", "error", None, m.clone());
+                        if c.notify_bw {
+                            let _ = toast(&c, &src_title(BW_NAME, "toast.fault"), &[m.text.clone(), i18n::t("toast.fault.body")]);
+                        }
+                    }
+                    let since = st.bw.fault.as_ref().map_or(now(), |f| f.since);
+                    st.bw.fault = Some(Fault { msg: m, since });
+                }
+            }
+            st.bw.checked_at = now();
+        }
+        if fetch && !c.pw_enabled {
+            st.checked_at = now();
+        }
+        if fetch && c.pw_enabled {
             match check_data(&agent, &c, &mut st) {
                 Ok(()) => {
                     if st.fault.take().is_some() {
@@ -795,17 +1154,23 @@ pub fn run(cfg: SharedConfig, send: impl Fn(String), rx: Receiver<Cmd>) {
                     if st.fault.is_none() {
                         log_line(&format!("format fault: {}", m.text));
                         st.log("error", None, m.clone());
-                        let _ = toast(&c, &i18n::t("toast.fault"), &[m.text.clone(), i18n::t("toast.fault.body")]);
+                        if c.notify_pw {
+                            let _ = toast(&c, &src_title(PW_NAME, "toast.fault"), &[m.text.clone(), i18n::t("toast.fault.body")]);
+                        }
                     }
                     let since = st.fault.as_ref().map_or(now(), |f| f.since);
                     st.fault = Some(Fault { msg: m, since });
                 }
             }
             st.checked_at = now();
+        }
+        if fetch {
             let gh_due = now().saturating_sub(st.github_at) >= c.github_interval_min * 60;
             // A manual refresh may re-check GitHub, but not more than once every 2 minutes.
             let gh_forced = forced && now().saturating_sub(st.github_at) >= 120;
-            if c.github_enabled && st.fault.is_none() && (gh_due || gh_forced) {
+            let pw_ok = c.pw_enabled && st.fault.is_none();
+            let bw_ok = c.bw_enabled && st.bw.fault.is_none();
+            if c.github_enabled && (pw_ok || bw_ok) && (gh_due || gh_forced) {
                 send(payload(&c, &st, true));
                 check_github(&agent, &c, &mut st);
             }
@@ -827,6 +1192,7 @@ pub fn run(cfg: SharedConfig, send: impl Fn(String), rx: Receiver<Cmd>) {
             Ok(Cmd::ResetHistory) => {
                 st.events.clear();
                 st.moves.clear();
+                st.bw.moves.clear();
                 st.save();
             }
             Err(RecvTimeoutError::Timeout) => fetch = true,

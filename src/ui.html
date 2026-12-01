@@ -8,14 +8,16 @@
 :root {
   --bg: #04070c; --bg-2: #070c14; --panel: rgba(9, 16, 26, .86); --panel-2: rgba(13, 23, 36, .9);
   --ink: #e9fbff; --ink-2: #b9d3dd; --muted: #7c95a4; --faint: #4d6575;
-  --line: rgba(0, 240, 255, .14); --line-2: rgba(0, 240, 255, .28);
+  --line: rgba(var(--c-rgb), .14); --line-2: rgba(var(--c-rgb), .28);
+  --c-rgb: 0, 240, 255; --m-rgb: 255, 46, 230; --v-rgb: 155, 77, 255; --bg-rgb: 4, 7, 12;
+  --wordmark: linear-gradient(180deg, #ffffff 0%, #c9fbff 45%, #00e5f5 100%);
   --cyan: #00f0ff; --cyan-2: #3fe0f5; --magenta: #ff2ee6; --violet: #9b4dff;
   --green: #2bffb0; --gold: #ffc85a; --red: #ff4d6d;
   --grad: linear-gradient(90deg, #00f0ff 0%, #3fd0ff 38%, #9b4dff 72%, #ff2ee6 100%);
   --grad-v: linear-gradient(180deg, #8ffcff, #00e5f5 55%, #00a9c4);
-  --glow-c: 0 0 18px rgba(0, 240, 255, .45);
-  --glow-m: 0 0 18px rgba(255, 46, 230, .45);
-  --text-glow: 0 0 14px rgba(0, 240, 255, .55);
+  --glow-c: 0 0 18px rgba(var(--c-rgb), .45);
+  --glow-m: 0 0 18px rgba(var(--m-rgb), .45);
+  --text-glow: 0 0 14px rgba(var(--c-rgb), .55);
   --display: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
@@ -31,10 +33,10 @@ body.compact { --pad: 14px; }
 html, body { margin: 0; min-height: 100%; }
 body {
   background:
-    radial-gradient(900px 520px at -8% -10%, rgba(155, 77, 255, .22), transparent 60%),
-    radial-gradient(800px 500px at 108% 108%, rgba(0, 240, 255, .14), transparent 60%),
-    linear-gradient(rgba(0, 240, 255, .035) 1px, transparent 1px) 0 0 / 44px 44px,
-    linear-gradient(90deg, rgba(0, 240, 255, .035) 1px, transparent 1px) 0 0 / 44px 44px,
+    radial-gradient(900px 520px at -8% -10%, rgba(var(--v-rgb), .22), transparent 60%),
+    radial-gradient(800px 500px at 108% 108%, rgba(var(--c-rgb), .14), transparent 60%),
+    linear-gradient(rgba(var(--c-rgb), .035) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(var(--c-rgb), .035) 1px, transparent 1px) 0 0 / 44px 44px,
     var(--bg);
   background-attachment: fixed;
   color: var(--ink); font: 14.5px/1.5 var(--body); -webkit-font-smoothing: antialiased;
@@ -43,9 +45,9 @@ a { color: inherit; text-decoration: none; }
 a:hover { color: var(--cyan); }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
-::selection { background: rgba(0, 240, 255, .3); }
+::selection { background: rgba(var(--c-rgb), .3); }
 ::-webkit-scrollbar { width: 10px; }
-::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, .18); border-radius: 10px; border: 2px solid var(--bg); }
+::-webkit-scrollbar-thumb { background: rgba(var(--c-rgb), .18); border-radius: 10px; border: 2px solid var(--bg); }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 26px; }
 .spacer { flex: 1; }
 .slashes { color: var(--magenta); letter-spacing: -.12em; font-weight: 800; text-shadow: var(--glow-m); }
@@ -58,31 +60,60 @@ button { cursor: pointer; }
 .hud::after { bottom: 6px; left: 6px; border-bottom: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
 
 /* nav */
-.nav { position: sticky; top: 0; z-index: 20; background: rgba(4, 7, 12, .78); backdrop-filter: blur(14px) saturate(160%); border-bottom: 1px solid var(--line); }
+.nav { position: sticky; top: 0; z-index: 20; background: rgba(var(--bg-rgb), .78); backdrop-filter: blur(14px) saturate(160%); border-bottom: 1px solid var(--line); }
 .nav::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--cyan) 30%, var(--magenta) 70%, transparent); opacity: .55; }
 .nav-inner { display: flex; align-items: center; gap: 14px; height: 64px; }
 /* Wordmark: big neon WATCHER, no logo */
 .wordmark { font-family: var(--display); font-weight: 700; font-size: 32px; line-height: 1; letter-spacing: .2em; padding-left: .04em;
-  background: linear-gradient(180deg, #ffffff 0%, #c9fbff 45%, #00e5f5 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 0 10px rgba(0, 240, 255, .55)); position: relative; padding-bottom: 6px; user-select: none; }
+  background: var(--wordmark); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 10px rgba(var(--c-rgb), .55)); position: relative; padding-bottom: 6px; user-select: none; }
 .wordmark::after { content: ""; position: absolute; left: 0; right: .2em; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--cyan), var(--magenta)); box-shadow: var(--glow-c); }
 body.no-glow .wordmark { filter: none; }
+/* site switch next to the wordmark */
+.src-switch { display: inline-flex; gap: 4px; padding: 4px; margin-left: 22px; border: 1px solid var(--line-2); background: var(--panel); border-radius: 8px; }
+.src-switch button { border: 0; background: transparent; color: var(--muted); padding: 7px 14px; font-family: var(--display); font-weight: 700; font-size: 13.5px; letter-spacing: .04em; border-radius: 5px; }
+.src-switch button:hover { color: var(--ink); }
+.src-switch button.is-on { color: var(--cyan); background: rgba(var(--c-rgb), .14); box-shadow: inset 0 0 0 1px rgba(var(--c-rgb), .45), var(--glow-c); }
+/* BuildWatch cards */
+.tag.tag-ok { border-color: rgba(43, 255, 176, .4); background: rgba(43, 255, 176, .08); color: var(--green); }
+.tag.tag-warn { border-color: rgba(255, 200, 90, .45); background: rgba(255, 200, 90, .08); color: var(--gold); }
+.tag.tag-amd { border-color: rgba(255, 77, 109, .45); background: rgba(255, 77, 109, .08); color: #ff9aae; }
+.tag.tag-nv { border-color: rgba(118, 185, 0, .5); background: rgba(118, 185, 0, .1); color: #a6e34a; }
+.tag.tag-ver { border-color: rgba(var(--c-rgb), .45); background: rgba(var(--c-rgb), .1); color: var(--cyan); }
+.tag.tag-est { border-style: dashed; color: var(--muted); }
+.tag.tag-low { border-color: rgba(var(--v-rgb), .45); background: rgba(var(--v-rgb), .12); color: #d4b8ff; }
+.metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+.metric { background: rgba(var(--c-rgb), .04); border: 1px solid var(--line); padding: 7px 10px; border-radius: 4px; }
+.metric span { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.metric b { font-family: var(--display); font-size: 17px; }
+.desc { color: var(--ink-2); font-size: 13.5px; margin: 12px 0 0; }
+details.pc { margin-top: 10px; font-size: 13px; }
+details.pc summary { cursor: pointer; color: var(--cyan); font-weight: 600; list-style: none; }
+details.pc summary::before { content: "▸ "; }
+details.pc[open] summary::before { content: "▾ "; }
+.pc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+.pc-cols h4 { margin: 0 0 4px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+.pc-cols ul { margin: 0; padding-left: 18px; color: var(--ink-2); }
+.pc-cols li { margin: 3px 0; }
+.pc-pros h4 { color: var(--green); } .pc-cons h4 { color: #ff9aae; }
+body.compact .desc, body.compact details.pc, body.compact .metrics { display: none; }
+@media (max-width: 860px) { .metrics { grid-template-columns: repeat(2, 1fr); } .pc-cols { grid-template-columns: 1fr; } .src-switch { margin-left: 10px; } }
 .status { font-size: 12.5px; color: var(--muted); text-align: right; line-height: 1.35; font-family: var(--mono); }
 .status b { color: var(--cyan); font-weight: 600; }
 .live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); margin-right: 6px; vertical-align: 1px; animation: pulse 2s infinite; }
 .live.bad { background: var(--red); box-shadow: 0 0 10px var(--red); }
 .busy .live { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
 @keyframes pulse { 50% { opacity: .35; } }
-.btn { border: 1px solid var(--line-2); background: rgba(0, 240, 255, .06); color: var(--ink); padding: 9px 16px; font-weight: 600; font-size: 13.5px; display: inline-flex; align-items: center; gap: 8px; border-radius: 6px; transition: background .2s, box-shadow .2s, border-color .2s; }
-.btn:hover { background: rgba(0, 240, 255, .14); border-color: var(--cyan); box-shadow: var(--glow-c); }
-.btn.primary { background: linear-gradient(90deg, rgba(0, 240, 255, .2), rgba(155, 77, 255, .2)); border-color: var(--cyan); }
+.btn { border: 1px solid var(--line-2); background: rgba(var(--c-rgb), .06); color: var(--ink); padding: 9px 16px; font-weight: 600; font-size: 13.5px; display: inline-flex; align-items: center; gap: 8px; border-radius: 6px; transition: background .2s, box-shadow .2s, border-color .2s; }
+.btn:hover { background: rgba(var(--c-rgb), .14); border-color: var(--cyan); box-shadow: var(--glow-c); }
+.btn.primary { background: linear-gradient(90deg, rgba(var(--c-rgb), .2), rgba(var(--v-rgb), .2)); border-color: var(--cyan); }
 .btn.danger { border-color: rgba(255, 77, 109, .4); background: rgba(255, 77, 109, .08); }
 .btn.danger:hover { border-color: var(--red); box-shadow: 0 0 16px rgba(255, 77, 109, .4); }
 .btn[disabled] { opacity: .5; pointer-events: none; }
 .btn svg, .icon-btn svg { width: 16px; height: 16px; flex: none; }
 .busy #refresh svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.icon-btn { border: 1px solid var(--line-2); background: rgba(0, 240, 255, .06); width: 38px; height: 38px; display: grid; place-items: center; border-radius: 6px; }
+.icon-btn { border: 1px solid var(--line-2); background: rgba(var(--c-rgb), .06); width: 38px; height: 38px; display: grid; place-items: center; border-radius: 6px; }
 .icon-btn:hover { border-color: var(--cyan); box-shadow: var(--glow-c); color: var(--cyan); }
 
 /* hero */
@@ -94,7 +125,7 @@ body.no-glow .wordmark { filter: none; }
 .leader h1 { font-family: var(--display); font-size: 34px; font-weight: 700; margin: 0; line-height: 1.1; letter-spacing: .01em; }
 .leader .by { color: var(--muted); font-size: 13px; font-family: var(--mono); margin-top: 4px; }
 .hero-row { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; margin-top: 10px; }
-.big { font-family: var(--display); font-weight: 700; font-size: 92px; line-height: .95; letter-spacing: -.02em; background: var(--grad-v); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(0, 240, 255, .35)); }
+.big { font-family: var(--display); font-weight: 700; font-size: 92px; line-height: .95; letter-spacing: -.02em; background: var(--grad-v); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(var(--c-rgb), .35)); }
 body.no-glow .big { filter: none; }
 .big small { font-size: .4em; }
 .hero-meta { color: var(--muted); font-size: 13px; padding-bottom: 12px; }
@@ -128,16 +159,16 @@ body.fatal main > :not(#fatal) { display: none !important; }
 .chips { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; }
 .chip { border: 0; background: transparent; color: var(--muted); padding: 6px 13px; font-size: 12.5px; font-weight: 600; border-radius: 5px; }
 .chip:hover { color: var(--ink); }
-.chip.is-on { background: rgba(0, 240, 255, .14); color: var(--cyan); box-shadow: inset 0 0 0 1px rgba(0, 240, 255, .4); }
+.chip.is-on { background: rgba(var(--c-rgb), .14); color: var(--cyan); box-shadow: inset 0 0 0 1px rgba(var(--c-rgb), .4); }
 
 /* race */
 .race { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .effort { display: grid; grid-template-columns: 56px 1fr; gap: 14px; padding: var(--pad) 24px calc(var(--pad) - 4px) 14px; transition: border-color .3s; }
 .effort:hover { border-color: var(--line-2); }
-.effort.is-top { border-color: rgba(0, 240, 255, .32); background: linear-gradient(100deg, rgba(0, 240, 255, .07), transparent 40%), var(--panel); }
+.effort.is-top { border-color: rgba(var(--c-rgb), .32); background: linear-gradient(100deg, rgba(var(--c-rgb), .07), transparent 40%), var(--panel); }
 .effort.is-fav::before, .effort.is-fav::after { border-color: var(--magenta); }
 .effort.flash { animation: flash 2.6s ease-out; }
-@keyframes flash { from { background: rgba(255, 46, 230, .18); } }
+@keyframes flash { from { background: rgba(var(--m-rgb), .18); } }
 .e-main { min-width: 0; }
 .e-rank { font-family: var(--display); font-weight: 700; font-size: 36px; line-height: 1; color: var(--faint); text-align: center; padding-top: 2px; }
 .effort.is-top .e-rank { color: var(--cyan); text-shadow: var(--text-glow); }
@@ -150,7 +181,7 @@ body.fatal main > :not(#fatal) { display: none !important; }
 .fav { border: 0; background: none; padding: 2px; color: var(--faint); line-height: 0; }
 .fav svg { width: 17px; height: 17px; }
 .fav:hover { color: var(--magenta); }
-.fav.on { color: var(--magenta); filter: drop-shadow(0 0 6px rgba(255, 46, 230, .7)); }
+.fav.on { color: var(--magenta); filter: drop-shadow(0 0 6px rgba(var(--m-rgb), .7)); }
 .e-score { text-align: right; flex: none; }
 .e-score b { display: block; font-family: var(--display); font-size: 36px; font-weight: 700; line-height: 1; color: var(--ink); }
 .effort.is-top .e-score b { color: var(--cyan); text-shadow: var(--text-glow); }
@@ -159,15 +190,15 @@ body.fatal main > :not(#fatal) { display: none !important; }
 .move { font-family: var(--mono); font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
 .move.up { background: rgba(43, 255, 176, .1); color: var(--green); box-shadow: inset 0 0 0 1px rgba(43, 255, 176, .35); }
 .move.down { background: rgba(255, 77, 109, .1); color: var(--red); box-shadow: inset 0 0 0 1px rgba(255, 77, 109, .35); }
-.move.new { background: rgba(255, 46, 230, .1); color: var(--magenta); box-shadow: inset 0 0 0 1px rgba(255, 46, 230, .4); }
+.move.new { background: rgba(var(--m-rgb), .1); color: var(--magenta); box-shadow: inset 0 0 0 1px rgba(var(--m-rgb), .4); }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.tag { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 4px; background: rgba(0, 240, 255, .05); border: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
-.tag-rt { border-color: rgba(155, 77, 255, .45); background: rgba(155, 77, 255, .12); color: #d4b8ff; }
+.tag { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 4px; background: rgba(var(--c-rgb), .05); border: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
+.tag-rt { border-color: rgba(var(--v-rgb), .45); background: rgba(var(--v-rgb), .12); color: #d4b8ff; }
 .bar { position: relative; margin-top: 14px; }
-.bar-track { position: relative; height: 10px; background: rgba(0, 240, 255, .07); border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+.bar-track { position: relative; height: 10px; background: rgba(var(--c-rgb), .07); border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
 .bar-track.lg { height: 16px; }
 .bar-fill { position: absolute; inset: 0; background: var(--grad); clip-path: inset(0 100% 0 0); transition: clip-path 1.2s cubic-bezier(.2, .85, .2, 1); box-shadow: var(--glow-c); }
-.bar-ticks i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(4, 7, 12, .8); }
+.bar-ticks i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(var(--bg-rgb), .8); }
 .ladder { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 11.5px; color: var(--faint); font-weight: 600; }
 .ladder span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ladder span::before { content: ""; width: 7px; height: 7px; transform: rotate(45deg); background: var(--faint); opacity: .5; flex: none; }
@@ -185,7 +216,7 @@ body.compact .ladder, body.compact .tags .tag.opt { display: none; }
 .commit.cold .dot { background: var(--red); }
 .commit b { color: var(--ink); font-weight: 600; white-space: nowrap; }
 .commit.hot b { color: var(--green); }
-.commit code { font: 11.5px var(--mono); background: rgba(0, 240, 255, .08); border: 1px solid var(--line); padding: 1px 6px; border-radius: 3px; color: var(--cyan); }
+.commit code { font: 11.5px var(--mono); background: rgba(var(--c-rgb), .08); border: 1px solid var(--line); padding: 1px 6px; border-radius: 3px; color: var(--cyan); }
 .commit .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .commit .src { margin-left: auto; font-size: 11px; color: var(--faint); white-space: nowrap; }
 
@@ -194,10 +225,10 @@ body.compact .ladder, body.compact .tags .tag.opt { display: none; }
 .mini li { padding: 12px 16px; display: grid; gap: 2px; min-width: 0; }
 .mini li b { font-family: var(--display); font-weight: 700; font-size: 15.5px; }
 .mini li span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meter { height: 4px; background: rgba(0, 240, 255, .08); margin: 6px 0 4px; }
+.meter { height: 4px; background: rgba(var(--c-rgb), .08); margin: 6px 0 4px; }
 .meter i { display: block; height: 100%; background: var(--grad); box-shadow: var(--glow-c); }
 .log { list-style: none; margin: 0; padding: 4px 0; }
-.log li { display: flex; gap: 14px; padding: 9px 18px; border-top: 1px solid rgba(0, 240, 255, .07); font-size: 13px; align-items: baseline; }
+.log li { display: flex; gap: 14px; padding: 9px 18px; border-top: 1px solid rgba(var(--c-rgb), .07); font-size: 13px; align-items: baseline; }
 .log li:first-child { border-top: 0; }
 .log time { color: var(--faint); font-size: 12px; width: 98px; flex: none; font-family: var(--mono); }
 .log .k { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; width: 86px; flex: none; }
@@ -207,7 +238,7 @@ footer { margin: 56px 0 30px; color: var(--faint); font-size: 12px; display: fle
 
 /* settings drawer */
 .scrim { position: fixed; inset: 0; background: rgba(2, 4, 8, .6); backdrop-filter: blur(3px); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .25s; }
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); z-index: 41; background: linear-gradient(180deg, rgba(10, 18, 30, .98), rgba(5, 9, 15, .98)); border-left: 1px solid var(--line-2); box-shadow: -20px 0 60px rgba(0, 0, 0, .6), var(--glow-c); transform: translateX(105%); transition: transform .3s cubic-bezier(.2, .85, .2, 1); display: flex; flex-direction: column; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); z-index: 41; background: linear-gradient(180deg, var(--drawer-top, rgba(10, 18, 30, .98)), rgba(5, 9, 15, .98)); border-left: 1px solid var(--line-2); box-shadow: -20px 0 60px rgba(0, 0, 0, .6), var(--glow-c); transform: translateX(105%); transition: transform .3s cubic-bezier(.2, .85, .2, 1); display: flex; flex-direction: column; }
 .open .scrim { opacity: 1; pointer-events: auto; }
 .open .drawer { transform: none; }
 .drawer-head { display: flex; align-items: center; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--line); }
@@ -218,13 +249,13 @@ footer { margin: 56px 0 30px; color: var(--faint); font-size: 12px; display: fle
 .saved.show { opacity: 1; }
 fieldset { border: 0; margin: 18px 0 0; padding: 0; }
 legend { font-family: var(--display); font-size: 12px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--cyan); margin-bottom: 6px; padding: 0; text-shadow: var(--text-glow); }
-.row { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid rgba(0, 240, 255, .07); }
+.row { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid rgba(var(--c-rgb), .07); }
 .row > div { flex: 1; min-width: 0; }
 .row label, .row .lbl { font-weight: 600; font-size: 13.5px; display: block; }
 .row small { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; margin-top: 2px; }
 .row.sub-row { padding-left: 16px; }
 .row.disabled { opacity: .45; pointer-events: none; }
-.num, .txt, select { background: rgba(0, 240, 255, .05); border: 1px solid var(--line-2); border-radius: 5px; padding: 7px 10px; outline: none; }
+.num, .txt, select { background: rgba(var(--c-rgb), .05); border: 1px solid var(--line-2); border-radius: 5px; padding: 7px 10px; outline: none; }
 .num { width: 84px; text-align: right; font-family: var(--mono); }
 .txt { width: 210px; font-family: var(--mono); font-size: 12.5px; }
 select { min-width: 150px; }
@@ -235,7 +266,7 @@ select option { background: #0a1220; }
 .switch input { opacity: 0; position: absolute; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
 .switch i { position: absolute; inset: 0; border-radius: 22px; background: rgba(124, 149, 164, .25); border: 1px solid var(--line-2); transition: background .2s, box-shadow .2s; }
 .switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
-.switch input:checked + i { background: rgba(0, 240, 255, .25); border-color: var(--cyan); box-shadow: var(--glow-c); }
+.switch input:checked + i { background: rgba(var(--c-rgb), .25); border-color: var(--cyan); box-shadow: var(--glow-c); }
 .switch input:checked + i::after { transform: translateX(20px); background: var(--cyan); }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
 .toast-res { font-size: 12.5px; color: var(--muted); }
@@ -249,12 +280,30 @@ select option { background: #0a1220; }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .status { display: none; }
 }
+
+/* ===== BuildWatch theme: applied while the BuildWatch view is shown ===== */
+body.theme-bw {
+  --c-rgb: 236, 72, 153; --m-rgb: 249, 115, 22; --v-rgb: 147, 51, 234; --bg-rgb: 10, 5, 16;
+  --bg: #0a0510; --bg-2: #120a1c; --panel: rgba(20, 12, 30, .86); --panel-2: rgba(28, 17, 40, .9);
+  --ink: #f4f4f5; --ink-2: #d4d4d8; --muted: #a1a1aa; --faint: #6b6475;
+  --cyan: #ec4899; --cyan-2: #f472b6; --magenta: #f97316; --violet: #9333ea;
+  --grad: linear-gradient(90deg, #9333ea 0%, #db2777 50%, #f97316 100%);
+  --grad-v: linear-gradient(90deg, #a855f7 0%, #db2777 50%, #f97316 100%);
+  --wordmark: linear-gradient(90deg, #ffffff 0%, #f9a8d4 55%, #fb923c 100%);
+  --drawer-top: rgba(24, 12, 34, .98);
+}
+body.theme-bw .drawer { background: linear-gradient(180deg, rgba(24, 12, 34, .98), rgba(10, 5, 16, .98)); }
+body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
 </style>
 </head>
 <body>
 <header class="nav">
   <div class="wrap nav-inner">
     <div class="wordmark" aria-label="Watcher">WATCHER</div>
+    <div class="src-switch" id="src-switch" role="tablist">
+      <button type="button" data-src="pw" role="tab">PortWatch VI</button>
+      <button type="button" data-src="bw" role="tab">BuildWatch</button>
+    </div>
     <span class="spacer"></span>
     <div class="status" id="status"></div>
     <button class="btn primary" id="refresh" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span data-i18n="refresh"></span></button>
@@ -277,8 +326,10 @@ select option { background: #0a1220; }
       </div>
     </div>
   </section>
+  <div id="alerts"></div>
+  <div id="view-pw">
   <section class="hero">
-    <div class="hud logo-frame"><img src="data:image/jpeg;base64,__LOGO__" alt="Watcher"></div>
+    <div class="hud logo-frame"><img id="logo-img" src="data:image/jpeg;base64,__LOGO__" alt="Watcher"></div>
     <div class="hud leader">
       <p class="kicker"><span data-i18n="leader"></span> <span class="slashes">///</span></p>
       <h1 id="leader-name">—</h1>
@@ -291,7 +342,6 @@ select option { background: #0a1220; }
     </div>
   </section>
   <div class="stats" id="stats"></div>
-  <div id="alerts"></div>
 
   <section class="section">
     <div class="section-head">
@@ -320,6 +370,50 @@ select option { background: #0a1220; }
     </div></div>
     <ul class="mini" id="waiting"></ul>
   </section>
+  </div>
+
+  <div id="view-bw" hidden>
+  <section class="hero">
+    <div class="hud logo-frame"><img id="logo-img-bw" alt="Watcher"></div>
+    <div class="hud leader">
+      <p class="kicker"><span data-i18n="bw.leader"></span> <span class="slashes">///</span></p>
+      <h1 id="bw-leader-name">—</h1>
+      <div class="by" id="bw-leader-by"></div>
+      <div class="hero-row">
+        <div class="big" id="bw-leader-score">—</div>
+        <div class="hero-meta" id="bw-hero-meta"></div>
+      </div>
+      <div class="bar"><div class="bar-track lg"><div class="bar-fill" id="bw-hero-fill"></div></div></div>
+    </div>
+  </section>
+  <div class="stats" id="bw-stats"></div>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <p class="kicker"><span data-i18n="race.kicker"></span> <span class="slashes">///</span></p>
+        <h2 data-i18n="bw.race.title"></h2>
+        <p class="sub" data-i18n="bw.race.sub"></p>
+      </div>
+      <span class="spacer"></span>
+      <div class="chips" id="bw-tab">
+        <button class="chip is-on" data-tab="all" type="button" data-i18n="bw.tab.all"></button>
+        <button class="chip" data-tab="nvidia" type="button">NVIDIA</button>
+        <button class="chip" data-tab="amd" type="button">AMD</button>
+        <button class="chip" data-tab="low" type="button" data-i18n="bw.tab.low"></button>
+      </div>
+      <div class="chips" id="bw-view">
+        <button class="chip is-on" data-view="all" type="button" data-i18n="view.all"></button>
+        <button class="chip" data-view="fav" type="button" data-i18n="view.fav"></button>
+      </div>
+      <div class="chips" id="bw-sort">
+        <button class="chip is-on" data-sort="rank" type="button" data-i18n="sort.rank"></button>
+        <button class="chip" data-sort="commit" type="button" data-i18n="sort.commit"></button>
+      </div>
+    </div>
+    <ol class="race" id="bw-race"></ol>
+  </section>
+  </div>
 
   <section class="section">
     <div class="section-head"><div>
@@ -329,7 +423,7 @@ select option { background: #0a1220; }
     <ul class="log hud" id="log"></ul>
   </section>
 
-  <footer><span class="slashes">///</span> <span data-i18n="footer"></span></footer>
+  <footer><span class="slashes">///</span> <span id="footer-text"></span></footer>
 </main>
 
 <div class="scrim" id="scrim"></div>
@@ -344,6 +438,12 @@ select option { background: #0a1220; }
       <legend data-i18n="s.general"></legend>
       <div class="row"><div><label for="language" data-i18n="s.language"></label><small data-i18n="s.languageHelp"></small></div>
         <select id="language"><option value="auto" data-i18n="s.langAuto"></option><option value="en">English</option><option value="fr">Français</option></select></div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.sources"></legend>
+      <div class="row"><div><span class="lbl" data-i18n="s.pwEnabled"></span><small data-i18n="s.pwEnabledHelp"></small></div><label class="switch"><input type="checkbox" id="pw_enabled"><i></i></label></div>
+      <div class="row"><div><span class="lbl" data-i18n="s.bwEnabled"></span><small data-i18n="s.bwEnabledHelp"></small></div><label class="switch"><input type="checkbox" id="bw_enabled"><i></i></label></div>
     </fieldset>
 
     <fieldset>
@@ -362,6 +462,8 @@ select option { background: #0a1220; }
     <fieldset>
       <legend>Notifications</legend>
       <div class="row"><div><span class="lbl" data-i18n="s.notify"></span><small data-i18n="s.notifyHelp"></small></div><label class="switch"><input type="checkbox" id="notify"><i></i></label></div>
+      <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nPw"></span><small data-i18n="s.nSitesHelp"></small></div><label class="switch"><input type="checkbox" id="notify_pw"><i></i></label></div>
+      <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nBw"></span></div><label class="switch"><input type="checkbox" id="notify_bw"><i></i></label></div>
       <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nRank"></span></div><label class="switch"><input type="checkbox" id="notify_rank"><i></i></label></div>
       <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nScore"></span></div><label class="switch"><input type="checkbox" id="notify_score"><i></i></label></div>
       <div class="row sub-row" data-dep="notify"><div><label for="score_threshold" data-i18n="s.threshold"></label><small data-i18n="s.thresholdHelp"></small></div><input class="num" type="number" min="0" max="100" step="0.1" id="score_threshold"><span class="unit">pts</span></div>
@@ -426,6 +528,21 @@ select option { background: #0a1220; }
   /* ---------- translations ---------- */
   const I18N = {
     en: {
+      's.sources': 'Sites', 's.pwEnabled': 'Follow PortWatch VI', 's.pwEnabledHelp': 'portwatch-vi.xyz: community scores from PortWatch Lab testers.',
+      's.bwEnabled': 'Follow BuildWatch', 's.bwEnabledHelp': 'buildwatch.online: builds tested on the site’s own PC.',
+      's.nPw': 'PortWatch VI changes', 's.nBw': 'BuildWatch changes',
+      's.nSitesHelp': 'Sites that send notifications. A new commit is notified if the build is listed on a ticked site.',
+      'bw.leader': 'Best verified build', 'bw.race.title': 'The BuildWatch race',
+      'bw.race.sub': 'Builds tested by BuildWatch on its own test PC and ranked by its score. “Estimated” builds have not been tested by the site yet.',
+      'bw.tab.all': 'All', 'bw.tab.low': 'Low-end', 'bw.by': 'by {0}',
+      'bw.verified': '✓ Verified', 'bw.estimated': '~ Estimated', 'bw.verifiedTip': 'Tested on the BuildWatch test PC', 'bw.estimatedTip': 'Not tested by BuildWatch yet: the score is an estimate',
+      'bw.lowEnd': 'Low-end #{0}', 'bw.m.story': 'Story', 'bw.m.stability': 'Stability', 'bw.m.graphics': 'Graphics', 'bw.m.fps': 'FPS',
+      'bw.proscons': 'Pros and cons', 'bw.pros': 'Pros', 'bw.cons': 'Cons',
+      'bw.stat.updated': 'Scores updated', 'bw.stat.verified': 'Verified builds', 'bw.stat.playable': 'Playable builds',
+      'bw.status.Playable': 'Playable', 'bw.status.In-Game': 'In-game', 'bw.status.Private': 'Private',
+      'bw.empty': 'No build in this tab.', 'bw.footer': 'Data: buildwatch.online (builds.js) and the GitHub API.',
+      'm.update.bw': 'BuildWatch data updated', 'm.err.bw.noprojects': 'builds.js no longer contains the “projects” list.',
+      'm.err.bw.noscore': 'No readable score in builds.js (“score” field missing).',
       refresh: 'Refresh', settings: 'Settings', close: 'Close', retry: 'Retry', openSite: 'Open the site', openLog: 'Open the log',
       leader: 'Current leader', 'race.kicker': 'Leaderboard', 'race.title': 'The race',
       'race.sub': 'Builds tested in PortWatch Lab, ranked by community score (best RT mode, 25 testers minimum).',
@@ -438,7 +555,7 @@ select option { background: #0a1220; }
       'stat.lab': 'Lab scores', 'stat.tracker': 'Site tracker', 'stat.commit': 'Last commit', 'stat.testers': 'Testers / reports',
       'fatal.data': 'Watcher can no longer read the site’s data',
       'fatal.dataHint': 'The site has most likely changed how its data is organised. A new version of Watcher is needed. Notifications are paused meanwhile, and Watcher retries at every check.',
-      'fatal.net': 'Cannot reach portwatch-vi.xyz', 'fatal.netHint': 'Check your internet connection. Watcher retries automatically.',
+      'fatal.net': 'Cannot reach {0}', 'fatal.netHint': 'Check your internet connection. Watcher retries automatically.',
       'fatal.since': 'Problem detected {0} ({1}).', 'fatal.next': 'Next try at {0}.',
       'alert.notifApp': 'Watcher’s notifications are turned off in Windows: you won’t be told about changes.',
       'alert.notifAll': 'Notifications are turned off in Windows: you won’t be told about changes.',
@@ -481,14 +598,14 @@ select option { background: #0a1220; }
       's.showWaiting': '“Waiting” section',
       's.data': 'Data', 's.openFolder': 'Open the folder', 's.resetHistory': 'Clear history', 's.resetSettings': 'Default settings', 's.quit': 'Quit Watcher',
       's.confirmHistory': 'Clear the log and the move badges?', 's.confirmSettings': 'Reset every setting to default (favourites are kept)?',
-      's.about': 'About', 's.aboutText': 'Tracks the portwatch-vi.xyz leaderboard and the builds’ GitHub commits.',
-      's.aboutLegal': 'Independent project, not affiliated with PortWatch VI. Data belongs to its authors.',
+      's.about': 'About', 's.aboutText': 'Tracks the portwatch-vi.xyz and buildwatch.online leaderboards and the builds’ GitHub commits.',
+      's.aboutLegal': 'Independent project, not affiliated with PortWatch VI or BuildWatch. Data belongs to its authors.',
       's.winNotif': 'Windows notification settings', 's.saved': '✓ Saved', cancel: 'Cancel', save: 'Save',
       'm.rank.new': '{0} enters the race: #{1} ({2}%)', 'm.rank.move': '{0}: {1}', 'm.rank.left': '{0} leaves the race (was #{1})',
       'm.commit': '{0}: “{1}”', 'm.update.lab': 'Lab scores recalculated', 'm.update.tracker': 'Site tracker updated',
       'm.update.recovered': 'Site data is readable again', 'm.mass': 'Massive ranking change: notifications held for this update',
       'm.err.notfound': '{0} can no longer be found on the site (HTTP {1}).', 'm.err.forbidden': 'The site refuses access to {0} (HTTP {1}).',
-      'm.err.server': 'The site is not responding properly (HTTP {0}).', 'm.err.unreachable': 'Cannot reach portwatch-vi.xyz ({0}).',
+      'm.err.server': 'The site is not responding properly (HTTP {0}).', 'm.err.unreachable': 'Cannot reach {0} ({1}).',
       'm.err.json': '{0} is no longer valid JSON ({1}).', 'm.err.nobuilds': 'community.json no longer contains the “builds” list.',
       'm.err.noscore': 'No readable score in community.json (“lab.score” field missing).',
       'm.err.nousable': 'No usable build in community.json (“status” or “testers” fields changed?).',
@@ -497,6 +614,21 @@ select option { background: #0a1220; }
       'm.gh.ratelimit': 'GitHub limit reached: add a token in Settings', 'm.gh.badtoken': 'GitHub token rejected (401): check it in Settings', 'm.gh.other': 'GitHub: {0}',
     },
     fr: {
+      's.sources': 'Sites', 's.pwEnabled': 'Suivre PortWatch VI', 's.pwEnabledHelp': 'portwatch-vi.xyz : scores communautaires des testeurs du PortWatch Lab.',
+      's.bwEnabled': 'Suivre BuildWatch', 's.bwEnabledHelp': 'buildwatch.online : builds testés sur le PC du site.',
+      's.nPw': 'Changements PortWatch VI', 's.nBw': 'Changements BuildWatch',
+      's.nSitesHelp': 'Sites qui envoient des notifications. Un nouveau commit est notifié si le build figure sur un site coché.',
+      'bw.leader': 'Meilleur build vérifié', 'bw.race.title': 'La course BuildWatch',
+      'bw.race.sub': 'Builds testés par BuildWatch sur son propre PC de test et classés selon son score. Les builds « estimés » n’ont pas encore été testés par le site.',
+      'bw.tab.all': 'Tous', 'bw.tab.low': 'Petites configs', 'bw.by': 'par {0}',
+      'bw.verified': '✓ Vérifié', 'bw.estimated': '~ Estimé', 'bw.verifiedTip': 'Testé sur le PC de test de BuildWatch', 'bw.estimatedTip': 'Pas encore testé par BuildWatch : le score est une estimation',
+      'bw.lowEnd': 'Petites configs #{0}', 'bw.m.story': 'Histoire', 'bw.m.stability': 'Stabilité', 'bw.m.graphics': 'Graphismes', 'bw.m.fps': 'FPS',
+      'bw.proscons': 'Points forts et faibles', 'bw.pros': 'Points forts', 'bw.cons': 'Points faibles',
+      'bw.stat.updated': 'Scores mis à jour', 'bw.stat.verified': 'Builds vérifiés', 'bw.stat.playable': 'Builds jouables',
+      'bw.status.Playable': 'Jouable', 'bw.status.In-Game': 'En jeu', 'bw.status.Private': 'Privé',
+      'bw.empty': 'Aucun build dans cet onglet.', 'bw.footer': 'Données : buildwatch.online (builds.js) et API GitHub.',
+      'm.update.bw': 'Données BuildWatch mises à jour', 'm.err.bw.noprojects': 'builds.js ne contient plus la liste « projects ».',
+      'm.err.bw.noscore': 'Aucun score lisible dans builds.js (champ « score » introuvable).',
       refresh: 'Actualiser', settings: 'Paramètres', close: 'Fermer', retry: 'Réessayer', openSite: 'Ouvrir le site', openLog: 'Ouvrir le journal',
       leader: 'Leader actuel', 'race.kicker': 'Classement', 'race.title': 'La course',
       'race.sub': 'Builds testés dans PortWatch Lab, classés par score communautaire (meilleur mode RT, 25 testeurs minimum).',
@@ -509,7 +641,7 @@ select option { background: #0a1220; }
       'stat.lab': 'Scores Lab', 'stat.tracker': 'Tracker du site', 'stat.commit': 'Dernier commit', 'stat.testers': 'Testeurs / rapports',
       'fatal.data': 'Watcher ne peut plus lire les données du site',
       'fatal.dataHint': 'Le site a sûrement changé l’organisation de ses données. Une nouvelle version de Watcher est nécessaire. Les notifications sont suspendues en attendant, et Watcher réessaie à chaque vérification.',
-      'fatal.net': 'Impossible de joindre portwatch-vi.xyz', 'fatal.netHint': 'Vérifie ta connexion internet. Watcher réessaie automatiquement.',
+      'fatal.net': 'Impossible de joindre {0}', 'fatal.netHint': 'Vérifie ta connexion internet. Watcher réessaie automatiquement.',
       'fatal.since': 'Problème détecté {0} ({1}).', 'fatal.next': 'Prochain essai à {0}.',
       'alert.notifApp': 'Les notifications de Watcher sont désactivées dans Windows : tu ne seras pas prévenu des changements.',
       'alert.notifAll': 'Les notifications sont désactivées dans Windows : tu ne seras pas prévenu des changements.',
@@ -552,14 +684,14 @@ select option { background: #0a1220; }
       's.showWaiting': 'Section « En attente »',
       's.data': 'Données', 's.openFolder': 'Ouvrir le dossier', 's.resetHistory': 'Effacer l’historique', 's.resetSettings': 'Paramètres par défaut', 's.quit': 'Quitter Watcher',
       's.confirmHistory': 'Effacer le journal et les badges de mouvement ?', 's.confirmSettings': 'Remettre tous les paramètres par défaut (les favoris sont gardés) ?',
-      's.about': 'À propos', 's.aboutText': 'Suivi du classement de portwatch-vi.xyz et des commits GitHub des builds.',
-      's.aboutLegal': 'Projet indépendant, non affilié à PortWatch VI. Les données appartiennent à leurs auteurs.',
+      's.about': 'À propos', 's.aboutText': 'Suivi des classements de portwatch-vi.xyz et buildwatch.online et des commits GitHub des builds.',
+      's.aboutLegal': 'Projet indépendant, non affilié à PortWatch VI ni à BuildWatch. Les données appartiennent à leurs auteurs.',
       's.winNotif': 'Paramètres de notification Windows', 's.saved': '✓ Enregistré', cancel: 'Annuler', save: 'Enregistrer',
       'm.rank.new': '{0} entre dans le classement : #{1} ({2}%)', 'm.rank.move': '{0} : {1}', 'm.rank.left': '{0} quitte le classement (était #{1})',
       'm.commit': '{0} : « {1} »', 'm.update.lab': 'Scores du Lab recalculés', 'm.update.tracker': 'Tracker du site mis à jour',
       'm.update.recovered': 'Les données du site sont de nouveau lisibles', 'm.mass': 'Changement massif du classement : notifications suspendues pour cette mise à jour',
       'm.err.notfound': '{0} est introuvable sur le site (HTTP {1}).', 'm.err.forbidden': 'Le site refuse l’accès à {0} (HTTP {1}).',
-      'm.err.server': 'Le site répond mal (HTTP {0}).', 'm.err.unreachable': 'Impossible de joindre portwatch-vi.xyz ({0}).',
+      'm.err.server': 'Le site répond mal (HTTP {0}).', 'm.err.unreachable': 'Impossible de joindre {0} ({1}).',
       'm.err.json': '{0} n’est plus un JSON valide ({1}).', 'm.err.nobuilds': 'community.json ne contient plus la liste « builds ».',
       'm.err.noscore': 'Aucun score lisible dans community.json (champ « lab.score » introuvable).',
       'm.err.nousable': 'Aucun build exploitable dans community.json (champs « status » ou « testers » changés ?).',
@@ -599,6 +731,8 @@ select option { background: #0a1220; }
   let data = null;
   let sort = 'rank';
   let view = 'all';
+  let src = null;          // site shown: 'pw' or 'bw' (from the saved config on first payload)
+  let bwTab = 'all', bwView = 'all', bwSort = 'rank';
   const seen = new Map(); // id -> last score shown, to flash changed cards
 
   const ms = (v) => (typeof v === 'number' ? v * 1000 : Date.parse(v));
@@ -632,7 +766,8 @@ select option { background: #0a1220; }
     if (!m) return '';
     if (m.prevRank == null) return `<span class="move new" title="${esc(t('move.newTip', ago(m.at)))}">${esc(t('move.new'))}</span>`;
     const d = m.prevRank - b.rank;
-    const ds = m.prevScore != null ? b.lab.score - m.prevScore : 0;
+    const cur = b.lab ? b.lab.score : b.score;
+    const ds = m.prevScore != null ? cur - m.prevScore : 0;
     const parts = [];
     if (d) parts.push(`${d > 0 ? '▲' : '▼'}${Math.abs(d)}`);
     if (Math.abs(ds) >= 0.05) parts.push(`${ds > 0 ? '+' : '−'}${pct(Math.abs(ds))}`);
@@ -704,15 +839,30 @@ select option { background: #0a1220; }
     const d = data;
     if (d.lang && d.lang !== lang) { lang = d.lang; applyStatic(); }
     applyDisplay(d.config || {});
+    const cfg = d.config || {};
+    if (!src || (src === 'pw' && !cfg.pw_enabled) || (src === 'bw' && !cfg.bw_enabled)) src = cfg.view || 'pw';
+    if (src === 'pw' && cfg.pw_enabled === false) src = 'bw';
+    if (src === 'bw' && cfg.bw_enabled === false) src = 'pw';
+    const B = d.bw || { ranked: [] };
+    // The site shown decides the status line, the error screen and the offline notice.
+    const cur = src === 'bw'
+      ? { fault: B.fault, error: B.error, okAt: B.okAt, checkedAt: B.checkedAt, empty: !(B.ranked || []).length, host: 'buildwatch.online' }
+      : { fault: d.fault, error: d.error, okAt: d.okAt, checkedAt: d.checkedAt, empty: !d.ranked.length && !d.waiting.length, host: 'portwatch-vi.xyz' };
+    $('#src-switch').hidden = !(cfg.pw_enabled && cfg.bw_enabled);
+    $$('#src-switch button').forEach((b) => b.classList.toggle('is-on', b.dataset.src === src));
+    $('#view-pw').hidden = src !== 'pw';
+    $('#view-bw').hidden = src !== 'bw';
+    document.body.classList.toggle('theme-bw', src === 'bw');
+    $('#footer-text').textContent = t(src === 'bw' ? 'bw.footer' : 'footer');
     document.body.classList.toggle('busy', !!d.busy);
     $('#refresh').disabled = !!d.busy;
     $('#status').innerHTML = d.busy
       ? `<span class="live"></span>${esc(t('st.checking'))}`
-      : d.fault
+      : cur.fault
         ? `<span class="live bad"></span>${esc(t('st.fault'))}<br>${esc(t('st.nextTry', hhmm(d.nextAt)))}`
-      : d.error
+      : cur.error
         ? `<span class="live bad"></span>${esc(t('st.offline'))}<br>${esc(t('st.nextTry', hhmm(d.nextAt)))}`
-      : `<span class="live"></span>${t('st.checked', esc(ago(d.checkedAt)))}<br>${esc(t('st.next', hhmm(d.nextAt)))}${d.githubNextAt ? ` · GitHub ${esc(hhmm(d.githubNextAt))}` : ''}`;
+      : `<span class="live"></span>${t('st.checked', esc(ago(cur.checkedAt)))}<br>${esc(t('st.next', hhmm(d.nextAt)))}${d.githubNextAt ? ` · GitHub ${esc(hhmm(d.githubNextAt))}` : ''}`;
 
     const leader = d.ranked[0];
     $('#leader-name').textContent = leader ? leader.name : t('noData');
@@ -733,11 +883,10 @@ select option { background: #0a1220; }
     ].map(([k, v, ts]) => `<div class="stat"${ts ? ` title="${esc(clock(ts))}"` : ''}><span>${esc(t(k))}</span><b>${esc(v)}</b></div>`).join('');
 
     // Blocking error: the data can no longer be read, or there is nothing to show at all.
-    const noData = !d.ranked.length && !d.waiting.length;
-    const fatal = d.fault
-      ? { title: t('fatal.data'), msg: msg(d.fault.msg || d.fault), since: d.fault.since, hint: t('fatal.dataHint') }
-      : noData && d.error && !d.busy
-        ? { title: t('fatal.net'), msg: msg(d.error), hint: t('fatal.netHint') }
+    const fatal = cur.fault
+      ? { title: t('fatal.data'), msg: msg(cur.fault.msg || cur.fault), since: cur.fault.since, hint: t('fatal.dataHint') }
+      : cur.empty && cur.error && !d.busy
+        ? { title: t('fatal.net', cur.host), msg: msg(cur.error), hint: t('fatal.netHint') }
         : null;
     document.body.classList.toggle('fatal', !!fatal);
     $('#fatal').hidden = !fatal;
@@ -754,8 +903,8 @@ select option { background: #0a1220; }
     $('#alerts').innerHTML = (blocked
       ? `<div class="alert warn"><span>${esc(t(d.toastsBlocked === 'app' ? 'alert.notifApp' : 'alert.notifAll'))}</span><button class="btn" type="button" data-act="open-notif-settings">${esc(t('alert.openWin'))}</button></div>`
       : '')
-      + (d.error && !fatal ? `<div class="alert stale">${esc(t('alert.offline', msg(d.error), clock(d.okAt), ago(d.okAt), hhmm(d.nextAt)))}</div>` : '')
-      + [d.warning, d.githubError].filter(Boolean).map((m) => `<div class="alert">${esc(msg(m))}</div>`).join('');
+      + (cur.error && !fatal ? `<div class="alert stale">${esc(t('alert.offline', msg(cur.error), clock(cur.okAt), ago(cur.okAt), hhmm(d.nextAt)))}</div>` : '')
+      + [src === 'pw' && d.warning, d.githubError].filter(Boolean).map((m) => `<div class="alert">${esc(msg(m))}</div>`).join('');
     $('#about-version').textContent = d.version ? t('version', d.version) : '';
 
     let list = [...d.ranked];
@@ -777,10 +926,94 @@ select option { background: #0a1220; }
           <span>${b.commit ? `${t('commit.last', esc(ago(b.commit.date)))}${b.commit.message ? ` · ${esc(b.commit.message)}` : ''}` : esc(t(b.repo ? 'commit.unknown' : 'commit.noRepo'))}</span></li>`).join('')
       : `<li class="empty">${esc(t('waiting.empty'))}</li>`;
 
-    $('#log').innerHTML = d.events.length
-      ? d.events.map((e) => `<li><time title="${esc(clock(e.t))}">${esc(ago(e.t))}</time><span class="k k-${esc(e.kind)}">${esc(I18N.en['kind.' + e.kind] ? t('kind.' + e.kind) : e.kind)}</span><span>${esc(msg(e))}</span></li>`).join('')
+    if (src === 'bw') renderBW(d);
+    // Change log: this site's events, plus shared ones (commits).
+    const events = d.events.filter((e) => !e.src || e.src === src);
+    $('#log').innerHTML = events.length
+      ? events.map((e) => `<li><time title="${esc(clock(e.t))}">${esc(ago(e.t))}</time><span class="k k-${esc(e.kind)}">${esc(I18N.en['kind.' + e.kind] ? t('kind.' + e.kind) : e.kind)}</span><span>${esc(msg(e))}</span></li>`).join('')
       : `<li class="empty">${esc(t('log.empty'))}</li>`;
     $('#data-dir').textContent = d.dataDir || '';
+  }
+
+  /* ---------- BuildWatch ---------- */
+  const bwStatus = (st) => (I18N.en['bw.status.' + st] ? t('bw.status.' + st) : st || '');
+  const bwStatusTag = (st) => `<span class="tag ${st === 'Playable' ? 'tag-ok' : st === 'In-Game' ? 'tag-warn' : ''}">${esc(bwStatus(st))}</span>`;
+  const bwVendorTag = (v) => (v === 'amd' ? '<span class="tag tag-amd">AMD</span>' : v === 'nvidia' ? '<span class="tag tag-nv">NVIDIA</span>' : '');
+  const bwVerTag = (p) => (p.verified
+    ? `<span class="tag tag-ver" title="${esc(t('bw.verifiedTip'))}">${esc(t('bw.verified'))}</span>`
+    : `<span class="tag tag-est" title="${esc(t('bw.estimatedTip'))}">${esc(t('bw.estimated'))}</span>`);
+  const bwUrl = (p) => (typeof p.url === 'string' && p.url.startsWith('https://') ? p.url : '');
+
+  function bwCard(p, rank, score, showMove) {
+    const url = bwUrl(p);
+    const m = p.metrics || {};
+    const metric = (k, v) => `<div class="metric"><span>${esc(t('bw.m.' + k))}</span><b>${esc(v ?? '—')}</b></div>`;
+    const list = (a) => (Array.isArray(a) && a.length ? `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<ul><li>—</li></ul>');
+    const pc = (p.pros?.length || p.cons?.length)
+      ? `<details class="pc"><summary>${esc(t('bw.proscons'))}</summary><div class="pc-cols">
+          <div class="pc-pros"><h4>${esc(t('bw.pros'))}</h4>${list(p.pros)}</div>
+          <div class="pc-cons"><h4>${esc(t('bw.cons'))}</h4>${list(p.cons)}</div></div></details>`
+      : '';
+    return `
+    <li class="effort hud ${rank <= 3 ? 'is-top' : ''} ${isFav(p.id) ? 'is-fav' : ''}" data-id="${esc(p.id)}">
+      <div class="e-rank">${String(rank).padStart(2, '0')}</div>
+      <div class="e-main">
+        <div class="e-top">
+          ${avatar(p)}
+          <div class="e-title">
+            <h3>${url ? `<a href="${esc(url)}">${esc(p.name)}</a>` : esc(p.name)} ${favBtn(p)} ${showMove ? moveBadge(p) : ''}</h3>
+            <p class="e-by">${esc(t('bw.by', p.author || '?'))}${p.repo ? ` · ${esc(p.repo)}` : ''}</p>
+          </div>
+          <div class="e-score"><b>${pct(score)}<span>%</span></b><small>${esc(bwStatus(p.status))}</small></div>
+        </div>
+        <div class="tags">${bwStatusTag(p.status)}${bwVendorTag(p.vendor)}${bwVerTag(p)}${p.lowEnd ? `<span class="tag tag-low">${esc(t('bw.lowEnd', p.lowEnd.place))}</span>` : ''}</div>
+        <div class="bar"><div class="bar-track"><div class="bar-fill" data-w="${score}"></div></div></div>
+        <div class="metrics">${metric('story', m.story)}${metric('stability', m.stability)}${metric('graphics', m.graphics)}${metric('fps', m.fps)}</div>
+        ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ''}
+        ${pc}
+        ${commitLine(p)}
+      </div>
+    </li>`;
+  }
+
+  function renderBW(d) {
+    const B = d.bw || {};
+    const all = B.ranked || [];
+    if (!$('#logo-img-bw').src) $('#logo-img-bw').src = $('#logo-img').src;
+    // Hero: the best verified build, as on the site.
+    const leader = all.find((p) => p.verified) || all[0];
+    $('#bw-leader-name').textContent = leader ? leader.name : t('noData');
+    $('#bw-leader-by').textContent = leader ? `${t('bw.by', leader.author || '?')}${leader.repo ? ' · ' + leader.repo : ''}` : '';
+    $('#bw-leader-score').innerHTML = leader ? `${pct(leader.score)}<small>%</small>` : '—';
+    $('#bw-hero-meta').innerHTML = leader
+      ? `<b>${esc(bwStatus(leader.status))}</b> · ${leader.vendor ? esc(leader.vendor.toUpperCase()) : ''}${leader.metrics?.fps ? ` · ${esc(leader.metrics.fps)} FPS` : ''}<br>${esc(leader.verified ? t('bw.verifiedTip') : t('bw.estimatedTip'))}`
+      : '';
+    fill($('#bw-hero-fill'), leader ? leader.score : 0);
+
+    const lastCommit = all.map((p) => p.commit).filter(Boolean).sort((a, b) => ms(b.date) - ms(a.date))[0];
+    $('#bw-stats').innerHTML = [
+      ['bw.stat.updated', B.updated ? ago(B.updated) : '—', B.updated],
+      ['bw.stat.verified', all.length ? `${all.filter((p) => p.verified).length} / ${all.length}` : '—'],
+      ['stat.commit', lastCommit ? ago(lastCommit.date) : '—', lastCommit && lastCommit.date],
+      ['bw.stat.playable', all.length ? `${all.filter((p) => p.status === 'Playable').length} / ${all.length}` : '—'],
+    ].map(([k, v, ts]) => `<div class="stat"${ts ? ` title="${esc(clock(ts))}"` : ''}><span>${esc(t(k))}</span><b>${esc(v)}</b></div>`).join('');
+
+    // Tabs as on the site; the low-end tab has its own order and scores.
+    let rows = all.map((p) => ({ p, rank: p.rank, score: p.score }));
+    if (bwTab === 'nvidia' || bwTab === 'amd') rows = rows.filter((r) => r.p.vendor === bwTab).map((r, i) => ({ ...r, rank: i + 1 }));
+    if (bwTab === 'low') rows = rows.filter((r) => r.p.lowEnd).sort((a, b) => a.p.lowEnd.place - b.p.lowEnd.place).map((r) => ({ ...r, rank: r.p.lowEnd.place, score: r.p.lowEnd.score }));
+    if (bwView === 'fav') rows = rows.filter((r) => isFav(r.p.id));
+    if (bwSort === 'commit') rows.sort((a, b) => (ms(b.p.commit?.date) || 0) - (ms(a.p.commit?.date) || 0));
+    $('#bw-race').innerHTML = rows.length
+      ? rows.map((r) => bwCard(r.p, r.rank, r.score, bwTab === 'all')).join('')
+      : `<li class="empty">${esc(t(bwView === 'fav' ? 'fav.none' : 'bw.empty'))}</li>`;
+    $$('#bw-race .effort').forEach((li) => {
+      const r = rows.find((x) => x.p.id === li.dataset.id);
+      const prev = seen.get(r.p.id);
+      if (prev != null && prev !== r.p.score) li.classList.add('flash');
+      seen.set(r.p.id, r.p.score);
+    });
+    $$('#bw-race .bar-fill').forEach((el) => fill(el, +el.dataset.w));
   }
 
   /* ---------- settings ---------- */
@@ -865,6 +1098,17 @@ select option { background: #0a1220; }
   });
   chipGroup('#sort', 'sort', (v) => { sort = v; });
   chipGroup('#view', 'view', (v) => { view = v; });
+  chipGroup('#bw-tab', 'tab', (v) => { bwTab = v; });
+  chipGroup('#bw-view', 'view', (v) => { bwView = v; });
+  chipGroup('#bw-sort', 'sort', (v) => { bwSort = v; });
+  $('#src-switch').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-src]');
+    if (!b || b.dataset.src === src) return;
+    src = b.dataset.src;
+    post('view:' + src);
+    window.scrollTo(0, 0);
+    render();
+  });
   document.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]');
     if (act) { post(act.dataset.act); return; }

@@ -4,7 +4,7 @@
 
 # Watcher
 
-**A small Windows tray app that follows the [PortWatch VI](https://portwatch-vi.xyz/) leaderboard<br>and tells you when the race moves.**
+**A small Windows tray app that follows the [PortWatch VI](https://portwatch-vi.xyz/) and [BuildWatch](https://buildwatch.online/) leaderboards<br>and tells you when the race moves.**
 
 [![Latest release](https://img.shields.io/github/v/release/KatanaCZ/Watcher?style=flat-square&color=00b8c4&label=release)](https://github.com/KatanaCZ/Watcher/releases/latest)
 [![License: GPL-3.0](https://img.shields.io/github/license/KatanaCZ/Watcher?style=flat-square&color=9b4dff)](LICENSE)
@@ -23,15 +23,19 @@
 
 ## Overview
 
-PortWatch VI keeps a public leaderboard of the community builds tested in its Lab. Watcher reads the same data the site uses, ranks the builds the same way, and runs quietly in the notification area. When a build changes rank, gains or loses score, enters or leaves the race, or when its repository gets a new commit, you get a Windows notification.
+Two sites keep public leaderboards of the community builds trying to run GTA VI on PC. [PortWatch VI](https://portwatch-vi.xyz/) ranks them with scores reported by its Lab testers; [BuildWatch](https://buildwatch.online/) tests them on its own PC and scores them its way. Watcher reads the data each site uses, ranks the builds the same way they do, and runs quietly in the notification area. When a build changes rank, gains or loses score, enters or leaves a race, or when its repository gets a new commit, you get a Windows notification.
 
-It is a single 2.3 MB executable. There is nothing to install, no background service, and no account to create.
+The two leaderboards use different scoring methods, so Watcher shows them side by side rather than merged: one view per site, a switch at the top to go from one to the other.
+
+It is a single 2.4 MB executable. There is nothing to install, no background service, and no account to create.
 
 ## Features
 
-- **Live leaderboard** — every build being tested in PortWatch Lab, ranked by community score, with its progress bar, milestones (exe runs → playable), frame rate, render quality, VRAM use and crash rate.
+- **Two leaderboards, one at a time** — a switch at the top moves between the PortWatch VI and BuildWatch views. Each keeps its own ranking, change log, error handling and colour scheme, and Watcher remembers which one you had open.
+- **PortWatch VI view** — every build being tested in PortWatch Lab, ranked by community score, with its progress bar, milestones (exe runs → playable), frame rate, render quality, VRAM use and crash rate.
+- **BuildWatch view** — the site's builds ranked by its score, with status, GPU vendor, *verified* or *estimated* label, story / stability / graphics / FPS metrics and the pros and cons the site lists. Tabs for All, NVIDIA, AMD and the site's low-end ranking.
 - **Last commit per build** — date, hash and message of the latest commit on each build's GitHub repository, colour-coded by freshness. Sort the race by most recent commit in one click.
-- **Notifications** — native Windows notifications for rank changes, score changes, new builds, builds leaving the race and new commits. Each kind can be turned on or off, with a minimum score change, a "top N only" filter and a favourites-only filter.
+- **Notifications** — native Windows notifications for rank changes, score changes, status changes (BuildWatch), new builds, builds leaving the race and new commits. Choose which sites send them, turn each kind on or off, and filter by minimum score change, top N or favourites. Each notification names its site.
 - **Favourites** — star the builds you care about and filter both the view and the notifications.
 - **Change log** — a history of everything that moved, with a badge on each card for 24 hours after a change.
 - **Lightweight polling** — conditional requests (`ETag`) mean an unchanged check costs almost nothing, for the site and for your connection.
@@ -41,7 +45,13 @@ It is a single 2.3 MB executable. There is nothing to install, no background ser
 
 ## Preview
 
-The screenshot at the top shows the main window: the current leader, when the data was last updated, and the race. Every option lives in a side panel:
+The screenshot at the top shows the PortWatch VI view. The BuildWatch view takes on that site's purple-to-orange palette:
+
+<p align="center">
+  <img src="docs/screenshot-buildwatch.png" alt="Watcher BuildWatch view showing the best verified build and the BuildWatch race" width="860">
+</p>
+
+Every option lives in a side panel:
 
 <p align="center">
   <img src="docs/screenshot-settings.png" alt="Watcher settings panel with language, check, GitHub and notification options" width="860">
@@ -93,6 +103,9 @@ Everything is editable from the **Settings** panel. Settings are stored in `%APP
 | Setting | Default | Description |
 | --- | --- | --- |
 | `language` | `auto` | `auto` (Windows language), `en` or `fr` |
+| `pw_enabled` / `bw_enabled` | `true` | Follow PortWatch VI / BuildWatch (at least one stays on) |
+| `notify_pw` / `notify_bw` | `true` | Sites that send notifications |
+| `view` | `pw` | Site shown in the window: `pw` or `bw` |
 | `interval_min` | `15` | Minutes between checks of the site's data |
 | `github_enabled` | `true` | Read the last commit of each build's repository |
 | `github_interval_min` | `30` | Minutes between GitHub checks (minimum 5) |
@@ -103,7 +116,7 @@ Everything is editable from the **Settings** panel. Settings are stored in `%APP
 | `notify_new` / `notify_left` | `true` | Builds entering or leaving the race |
 | `notify_commits` | `true` | New commits |
 | `notify_every_update` | `false` | Notify on every data refresh, even with no change |
-| `top_n` | `0` | Only notify about the top N builds (`0` = all) |
+| `top_n` | `0` | Only notify about the top N builds of each site (`0` = all) |
 | `favorites_only` | `false` | Only notify about starred builds |
 | `sound` | `Default` | `Default`, `IM`, `Mail`, `Reminder`, `SMS`, or empty for silent |
 | `persistent` | `false` | Keep notifications on screen until dismissed |
@@ -133,22 +146,23 @@ To uninstall, turn off *Start with Windows*, quit Watcher, then delete the execu
 
 ## How it works
 
-Watcher reads two public files from the site and one GitHub endpoint per repository:
+Watcher reads public files from both sites and one GitHub endpoint per repository:
 
-- `portwatch-vi.xyz/data/community.json` — PortWatch Lab scores. This drives the race, as it does on the site.
-- `portwatch-vi.xyz/data/tracker.json` — the site's tracker, used for its update time and as a fallback for repository push dates.
-- `api.github.com/repos/{owner}/{repo}/commits?per_page=1` — the latest commit of each build.
+- `portwatch-vi.xyz/data/community.json` — PortWatch Lab scores. This drives the PortWatch VI race, as it does on the site.
+- `portwatch-vi.xyz/data/tracker.json` — the PortWatch tracker, used for its update time and as a fallback for repository push dates.
+- `buildwatch.online/builds.js` — BuildWatch's build list, scores and low-end ranking. Watcher reads the JSON object inside it; the screenshots and long write-ups are left out.
+- `api.github.com/repos/{owner}/{repo}/commits?per_page=1` — the latest commit of each build. A repository listed on both sites is checked once.
 
-The ranking follows the site's rules: each build is shown in whichever ray-tracing mode scores better among the modes with at least 25 testers, sorted by score, then by number of testers. Builds below that threshold are listed under *Not enough testers yet*.
+Each ranking follows its site's rules. On PortWatch VI, a build is shown in whichever ray-tracing mode scores better among the modes with at least 25 testers, sorted by score, then by number of testers; builds below that threshold are listed under *Not enough testers yet*. On BuildWatch, builds are sorted by score, and the best *verified* build leads, as on the site.
 
-After each check, Watcher compares the new ranking with the last saved one, writes the differences to the change log and sends the notifications your filters allow. If the data no longer has the expected shape, nothing is overwritten and no notification is sent for it; Watcher keeps retrying and resumes normally once the data is readable again.
+After each check, Watcher compares each new ranking with the last saved one, writes the differences to the change log and sends the notifications your filters allow. If a site's data no longer has the expected shape, nothing is overwritten and no notification is sent for it; that site's view shows an error screen while the other keeps working, and Watcher resumes normally once the data is readable again.
 
 ### Project layout
 
 ```
 src/
 ├── main.rs      Window, tray icon, settings, links between the page and the worker
-├── watcher.rs   Polling, ranking, change detection, notifications, saved state
+├── watcher.rs   Polling of both sites, ranking, change detection, notifications, saved state
 ├── i18n.rs      English and French texts, Windows language detection
 ├── win.rs       Single instance, registry reads, native error dialogs
 └── ui.html      The whole interface (HTML, CSS, JS), embedded in the executable
@@ -187,13 +201,13 @@ When contributing:
 
 ## Acknowledgements
 
-- [PortWatch VI](https://portwatch-vi.xyz/) and the PortWatch Lab testers, who produce the data Watcher displays.
+- [PortWatch VI](https://portwatch-vi.xyz/) and the PortWatch Lab testers, and [BuildWatch](https://buildwatch.online/), who produce the data Watcher displays.
 - The [Tauri](https://github.com/tauri-apps) team for tao, wry, tray-icon and tauri-winrt-notification.
 - [ureq](https://github.com/algesten/ureq), [serde](https://serde.rs/) and [windows-sys](https://github.com/microsoft/windows-rs).
 
 ## Disclaimer
 
-Watcher is an independent project. It is not affiliated with, endorsed by or connected to PortWatch VI. It only reads data that the site and GitHub publish openly, and it does not host, link to or distribute any game files. All data belongs to its respective authors.
+Watcher is an independent project. It is not affiliated with, endorsed by or connected to PortWatch VI or BuildWatch. It only reads data that these sites and GitHub publish openly, and it does not host, link to or distribute any game files. All data belongs to its respective authors.
 
 ## License
 
