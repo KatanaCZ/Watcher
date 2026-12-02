@@ -1404,8 +1404,11 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
 
 const WT_BASE: [f64; 4] = [0.35, 0.30, 0.25, 0.10]; // F, S, G, H
 const WT_HIGH: [f64; 4] = [0.30, 0.25, 0.35, 0.10]; // high-end PCs: graphics weigh more
+/// Least confidence for a recommendation: about 60 PortWatch testers, or one verified BuildWatch test.
+const WT_REC_CONF: f64 = 0.4;
 
 /// One site's view of a build, on the common 0..1 scale.
+#[derive(Clone, Copy)]
 struct Side {
     w: f64,
     p: f64,
@@ -1424,6 +1427,8 @@ struct Merged {
     vram: Option<f64>,
     ram: Option<f64>,
     vendors: Vec<String>,
+    /// PortWatch's frame rate on each GPU brand with enough reports to be labelled (as on the site).
+    fps_by: Vec<(String, f64)>,
     low: Option<f64>,
 }
 
@@ -1471,17 +1476,25 @@ fn wt_merge(st: &Saved, cfg: &Config) -> Vec<Merged> {
                     g: f(&g["render"]).unwrap_or(0.0),
                     h: None,
                 };
-                let vendors: Vec<String> = v["byVendor"]
+                // Brands it works on, as the site labels them (at least half the best brand's frame rate).
+                let vendors: Vec<String> = v["runsOn"]["gpus"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|x| x["works"].as_bool() == Some(true))
+                    .filter_map(|x| x["name"].as_str().filter(|n| *n == "NVIDIA" || *n == "AMD").map(String::from))
+                    .collect();
+                let fps_by: Vec<(String, f64)> = v["byVendor"]
                     .as_object()
                     .into_iter()
                     .flatten()
-                    .filter(|(_, x)| f(&x["reports"]).unwrap_or(0.0) >= 10.0 && f(&x["fps"]).unwrap_or(0.0) > 0.0)
-                    .map(|(k, _)| k.clone())
+                    .filter(|(_, x)| f(&x["reports"]).unwrap_or(0.0) >= PW_MIN_REPORTS)
+                    .filter_map(|(k, x)| Some((k.clone(), f(&x["fps"]).filter(|fps| *fps > 0.0)?)))
                     .collect();
                 let repo = repo_of(&v);
                 let key = key_of(&repo, &name_of(&v));
                 keys.push(key);
-                all.push(Merged { name: name_of(&v), repo, vram: f(&g["vramGb"]), ram: f(&g["ramGb"]), vendors, pw: Some((side, v)), ..Default::default() });
+                all.push(Merged { name: name_of(&v), repo, vram: f(&g["vramGb"]), ram: f(&g["ramGb"]), vendors, fps_by, pw: Some((side, v)), ..Default::default() });
             }
         }
     }
@@ -1516,13 +1529,16 @@ fn wt_merge(st: &Saved, cfg: &Config) -> Vec<Merged> {
                         all.last_mut().unwrap()
                     }
                 };
-                // BuildWatch's names are the authors' own; its vendor is what it was tested on.
+                // BuildWatch's names are the authors' own; its vendor is what it was tested on, added to
+                // the brands PortWatch's players found it works on.
                 entry.name = name;
                 if entry.repo.is_none() {
                     entry.repo = repo;
                 }
                 if let Some(vd) = vendor {
-                    entry.vendors = vec![vd.to_string()];
+                    if !entry.vendors.iter().any(|x| x == vd) {
+                        entry.vendors.push(vd.to_string());
+                    }
                 }
                 entry.low = low_score;
                 entry.bw = Some((side, v));
@@ -1533,8 +1549,13 @@ fn wt_merge(st: &Saved, cfg: &Config) -> Vec<Merged> {
 }
 
 /// Scores of one merged build: (base, high, mid, low, tested on a small PC, confidence, measures).
-fn wt_scores(m: &Merged) -> (f64, f64, f64, f64, bool, f64, [f64; 5]) {
-    let sides: Vec<&Side> = [m.pw.as_ref().map(|x| &x.0), m.bw.as_ref().map(|x| &x.0)].into_iter().flatten().collect();
+/// `pw_fps`: PortWatch's frame rate on one GPU brand, in place of its overall one.
+fn wt_scores(m: &Merged, pw_fps: Option<f64>) -> (f64, f64, f64, f64, bool, f64, [f64; 5]) {
+    let pw = m.pw.as_ref().map(|x| match pw_fps {
+        Some(fps) => Side { f: (fps / 30.0).min(1.0), ..x.0 },
+        None => x.0,
+    });
+    let sides: Vec<Side> = [pw, m.bw.as_ref().map(|x| x.0)].into_iter().flatten().collect();
     let wsum: f64 = sides.iter().map(|s| s.w).sum::<f64>().max(1e-9);
     let avg = |get: &dyn Fn(&Side) -> f64| sides.iter().map(|s| s.w * get(s)).sum::<f64>() / wsum;
     let (p, fv, sv, gv) = (avg(&|s| s.p), avg(&|s| s.f), avg(&|s| s.s), avg(&|s| s.g));
@@ -1550,7 +1571,8 @@ fn wt_scores(m: &Merged) -> (f64, f64, f64, f64, bool, f64, [f64; 5]) {
     let base = 30.0 * p + 70.0 * p * q(WT_BASE);
     let high = 30.0 * p + 70.0 * p * q(WT_HIGH);
     let mid = base * mem_fit(m.vram, 12.0, 20.0) * mem_fit(m.ram, 32.0, 64.0);
-    let tested_low = m.low.is_some() || m.vram.is_some_and(|v| v <= 9.0);
+    // Tested by BuildWatch on a small PC, or measured using no more than its 8 GB of VRAM.
+    let tested_low = m.low.is_some() || m.vram.is_some_and(|v| v <= 8.0);
     let low = match m.low {
         Some(l) => 0.6 * l + 0.4 * base,
         None => base * mem_fit(m.vram, 8.0, 16.0) * mem_fit(m.ram, 16.0, 48.0) * if tested_low { 1.0 } else { 0.6 },
@@ -1582,7 +1604,17 @@ fn wt_ranked(st: &Saved, cfg: &Config) -> Vec<Value> {
     let mut out: Vec<Value> = wt_merge(st, cfg)
         .into_iter()
         .map(|m| {
-            let (base, high, mid, low, tested_low, conf, ms) = wt_scores(&m);
+            let (base, high, mid, low, tested_low, conf, ms) = wt_scores(&m, None);
+            // Each brand's tiers, with PortWatch's frame rate on that brand when it has enough reports.
+            let by_vendor: Map<String, Value> = m
+                .vendors
+                .iter()
+                .map(|vd| {
+                    let fps = m.fps_by.iter().find(|(k, _)| k == vd).map(|(_, x)| *x);
+                    let (_, h, md, l, ..) = if fps.is_some() { wt_scores(&m, fps) } else { (base, high, mid, low, tested_low, conf, ms) };
+                    (vd.clone(), json!({ "high": h, "mid": md, "low": l }))
+                })
+                .collect();
             let key = m.repo.clone().map(|r| r.to_lowercase()).unwrap_or_else(|| format!("n:{}", m.name.to_lowercase()));
             let pw = m.pw.as_ref().map(|(_, v)| json!({ "id": v["id"], "score": score_of(v), "testers": testers_of(v), "rt": v["rt"] }));
             let bw = m.bw.as_ref().map(|(_, v)| json!({ "id": v["id"], "score": v["score"], "verified": v["verified"], "status": v["status"] }));
@@ -1592,6 +1624,7 @@ fn wt_ranked(st: &Saved, cfg: &Config) -> Vec<Value> {
                 "repo": m.repo,
                 "score": base,
                 "tiers": { "high": high, "mid": mid, "low": low, "testedLow": tested_low },
+                "tiersBy": by_vendor,
                 "conf": conf,
                 "pw": pw,
                 "bw": bw,
@@ -1615,20 +1648,22 @@ fn wt_ranked(st: &Saved, cfg: &Config) -> Vec<Value> {
     out
 }
 
-/// Top 3 builds per PC tier and GPU brand.
+/// Top 3 builds per PC tier and GPU brand, among those with enough evidence.
 fn wt_recs(ranked: &[Value]) -> Value {
     let mut out = Map::new();
     for tier in ["low", "mid", "high"] {
         let mut by_vendor = Map::new();
         for vendor in ["NVIDIA", "AMD"] {
+            let score = |v: &Value| f(&v["tiersBy"][vendor][tier]).or(f(&v["tiers"][tier])).unwrap_or(0.0);
             let mut list: Vec<&Value> = ranked
                 .iter()
                 .filter(|v| v["unavailable"].is_null())
+                .filter(|v| f(&v["conf"]).unwrap_or(0.0) >= WT_REC_CONF)
                 .filter(|v| v["vendors"].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(vendor))))
                 .filter(|v| tier != "low" || v["tiers"]["testedLow"].as_bool() == Some(true))
                 .collect();
-            list.sort_by(|a, b| f(&b["tiers"][tier]).unwrap_or(0.0).total_cmp(&f(&a["tiers"][tier]).unwrap_or(0.0)));
-            let top: Vec<Value> = list.iter().take(3).map(|v| json!({ "id": v["id"], "name": v["name"], "repo": v["repo"], "score": v["tiers"][tier], "conf": v["conf"] })).collect();
+            list.sort_by(|a, b| score(b).total_cmp(&score(a)).then(f(&b["conf"]).unwrap_or(0.0).total_cmp(&f(&a["conf"]).unwrap_or(0.0))));
+            let top: Vec<Value> = list.iter().take(3).map(|v| json!({ "id": v["id"], "name": v["name"], "repo": v["repo"], "score": score(v), "conf": v["conf"] })).collect();
             // Low-end with nothing tested for this brand: the least demanding builds measured, shown apart
             // (never as recommendations) so the user sees how far they are from an 8 GB card.
             if tier == "low" && top.is_empty() {

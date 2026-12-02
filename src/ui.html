@@ -840,9 +840,9 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'm.repo.blocked': '{0}: repository blocked by GitHub for legal reasons (HTTP 451, usually a DMCA takedown)',
       'm.repo.gone': '{0}: repository no longer found on GitHub (HTTP {1})', 'm.repo.back': '{0}: repository available again on GitHub',
       'wt.leader': 'Watcher ranking leader', 'wt.recs.kicker': 'Recommendations', 'wt.recs.title': 'Which build for your PC?',
-      'wt.recs.sub': 'The best builds for each type of PC and graphics card brand, from both sites combined.',
+      'wt.recs.sub': 'The best builds for each type of PC and graphics card brand, from both sites combined. Builds with too little evidence (fewer than about 60 PortWatch testers and no verified BuildWatch test) are left out.',
       'wt.tier.low': 'Low-end', 'wt.tier.mid': 'Mid-range', 'wt.tier.high': 'High-end',
-      'wt.profile.low': '8 GB of VRAM and 16 GB of RAM, e.g. RTX 4060, RTX 5050, RX 7600. Based on BuildWatch’s low-end tests; builds never tested on such a PC are left out.',
+      'wt.profile.low': '8 GB of VRAM and 16 GB of RAM, e.g. RTX 4060, RTX 5050, RX 7600. Based on BuildWatch’s low-end tests, or on a measured use of 8 GB of VRAM at most; other builds are left out.',
       'wt.profile.mid': '12 GB of VRAM and 32 GB of RAM, e.g. RTX 4070, RTX 5070, RX 7700 XT: PortWatch’s reference PC. Builds needing more memory are marked down.',
       'wt.profile.high': '16 GB of VRAM or more, e.g. RTX 4080, RTX 5080, RX 9070 XT. Graphics weigh more and memory is no limit.',
       'wt.recs.none': 'No build tested for this combination yet.', 'wt.race.title': 'The Watcher ranking',
@@ -860,7 +860,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'wt.method.g': 'G, graphics: PortWatch’s fidelity, BuildWatch’s graphics.',
       'wt.method.h': 'H, story: BuildWatch only. A measure that is missing counts as 0.',
       'wt.method.weights': 'Merging: PortWatch weighs from 0 to 1 with its number of testers (full from 100); BuildWatch weighs 1 for verified builds, 0.5 for estimated ones.',
-      'wt.method.tiers': 'PC types: low-end uses BuildWatch’s low-end score when there is one and marks down builds needing more than 8 GB of VRAM; mid-range marks down builds needing more than 12 GB; high-end gives graphics 35%.',
+      'wt.method.tiers': 'PC types: low-end uses BuildWatch’s low-end score when there is one and marks down builds needing more than 8 GB of VRAM; mid-range marks down builds needing more than 12 GB; high-end gives graphics 35%. For each brand, PortWatch’s frame rate on that brand is used once it has 5 reports.',
       'spark.tip': 'From {0} to {1} since {2}',
       's.nWt': 'Watcher ranking changes', 's.nWtHelp': 'A build moving up or down in the combined ranking.',
       's.sources': 'Sites', 's.pwEnabled': 'Follow PortWatch VI', 's.pwEnabledHelp': 'portwatch-vi.xyz: community scores from PortWatch Lab testers.',
@@ -987,9 +987,9 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'm.repo.blocked': '{0} : dépôt bloqué par GitHub pour raisons légales (HTTP 451, en général une demande DMCA)',
       'm.repo.gone': '{0} : dépôt introuvable sur GitHub (HTTP {1})', 'm.repo.back': '{0} : dépôt de nouveau disponible sur GitHub',
       'wt.leader': 'Leader du classement Watcher', 'wt.recs.kicker': 'Recommandations', 'wt.recs.title': 'Quel build pour ton PC ?',
-      'wt.recs.sub': 'Les meilleurs builds pour chaque type de PC et chaque marque de carte graphique, d’après les deux sites combinés.',
+      'wt.recs.sub': 'Les meilleurs builds pour chaque type de PC et chaque marque de carte graphique, d’après les deux sites combinés. Les builds trop peu testés (moins d’environ 60 testeurs PortWatch et aucun test BuildWatch vérifié) sont écartés.',
       'wt.tier.low': 'Petite config', 'wt.tier.mid': 'Milieu de gamme', 'wt.tier.high': 'Haut de gamme',
-      'wt.profile.low': '8 Go de VRAM et 16 Go de RAM, par ex. RTX 4060, RTX 5050, RX 7600. D’après les tests petites configs de BuildWatch ; les builds jamais testés sur ce type de PC sont écartés.',
+      'wt.profile.low': '8 Go de VRAM et 16 Go de RAM, par ex. RTX 4060, RTX 5050, RX 7600. D’après les tests petites configs de BuildWatch, ou une utilisation mesurée de 8 Go de VRAM au plus ; les autres builds sont écartés.',
       'wt.profile.mid': '12 Go de VRAM et 32 Go de RAM, par ex. RTX 4070, RTX 5070, RX 7700 XT : le PC de référence de PortWatch. Les builds qui demandent plus de mémoire sont pénalisés.',
       'wt.profile.high': '16 Go de VRAM ou plus, par ex. RTX 4080, RTX 5080, RX 9070 XT. Les graphismes comptent davantage et la mémoire n’est pas une limite.',
       'wt.recs.none': 'Aucun build testé pour cette combinaison pour l’instant.', 'wt.race.title': 'Le classement Watcher',
@@ -1007,7 +1007,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'wt.method.g': 'G, graphismes : fidélité PortWatch, graphismes BuildWatch.',
       'wt.method.h': 'H, histoire : BuildWatch uniquement. Une mesure absente compte 0.',
       'wt.method.weights': 'Fusion : PortWatch pèse de 0 à 1 selon son nombre de testeurs (plein à partir de 100) ; BuildWatch pèse 1 pour un build vérifié, 0,5 pour un build estimé.',
-      'wt.method.tiers': 'Types de PC : la petite config utilise le score petites configs de BuildWatch quand il existe et pénalise au-delà de 8 Go de VRAM ; le milieu de gamme pénalise au-delà de 12 Go ; le haut de gamme donne 35 % aux graphismes.',
+      'wt.method.tiers': 'Types de PC : la petite config utilise le score petites configs de BuildWatch quand il existe et pénalise au-delà de 8 Go de VRAM ; le milieu de gamme pénalise au-delà de 12 Go ; le haut de gamme donne 35 % aux graphismes. Pour chaque marque, les FPS PortWatch sur cette marque sont utilisés dès 5 rapports.',
       'spark.tip': 'De {0} à {1} depuis le {2}',
       's.nWt': 'Changements du classement Watcher', 's.nWtHelp': 'Un build qui monte ou descend dans le classement combiné.',
       's.sources': 'Sites', 's.pwEnabled': 'Suivre PortWatch VI', 's.pwEnabledHelp': 'portwatch-vi.xyz : scores communautaires des testeurs du PortWatch Lab.',
@@ -1587,6 +1587,10 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   /* ---------- what's new, shown once after an update ---------- */
   // Each version's news, written for the app (not copied from the English release notes).
   const WHATS_NEW = {
+    '1.6.2': {
+      en: [['Fairer recommendations', '“Which build for your PC?” now leaves out builds with too little evidence, lists a build for every brand its players say it works on, and ranks each brand with the frame rate measured on that brand. On a small PC, a build must fit in 8 GB of video memory.']],
+      fr: [['Recommandations plus justes', '« Quel build pour ton PC ? » écarte maintenant les builds trop peu testés, propose un build pour chaque marque sur laquelle ses joueurs disent qu’il fonctionne, et classe chaque marque avec les FPS mesurés sur cette marque. Sur petite config, un build doit tenir dans 8 Go de mémoire vidéo.']],
+    },
     '1.6.1': {
       en: [['No more GitHub limit', 'Without a GitHub account, Watcher could hit GitHub’s limit of 60 requests an hour and stop seeing new commits. It now reads each repository’s public commit feed, which has no such limit: no account or token needed. Commits are also checked every 15 minutes by default.']],
       fr: [['Fini la limite GitHub', 'Sans compte GitHub, Watcher pouvait atteindre la limite de 60 requêtes par heure de GitHub et ne plus voir les nouveaux commits. Il lit maintenant le flux public des commits de chaque dépôt, qui n’a pas cette limite : aucun compte ni token nécessaire. Les commits sont aussi vérifiés toutes les 15 minutes par défaut.']],

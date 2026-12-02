@@ -200,11 +200,13 @@ The first 30 points stand for reaching Playable, as on PortWatch; within the oth
 
 Recommendations reuse the same measures for three kinds of PC:
 
-- **Low-end** (8 GB VRAM, 16 GB RAM): BuildWatch's low-end score when there is one, blended with the Watcher score; otherwise the score is marked down above 8 GB of VRAM. Builds never tested on such a PC are not recommended; when a brand has none, Watcher lists the least demanding builds measured for it instead, greyed out and with their video memory, so it is clear they are not recommendations.
+- **Low-end** (8 GB VRAM, 16 GB RAM): BuildWatch's low-end score when there is one, blended with the Watcher score; otherwise the score is marked down above 8 GB of VRAM. Only builds tested by BuildWatch on such a PC, or measured by PortWatch using 8 GB of VRAM at most, are recommended; when a brand has none, Watcher lists the least demanding builds measured for it instead, greyed out and with their video memory, so it is clear they are not recommendations.
 - **Mid-range** (12 GB VRAM, 32 GB RAM, PortWatch's reference PC): the Watcher score, marked down above 12 GB of VRAM and 32 GB of RAM.
 - **High-end** (16 GB VRAM or more): graphics weigh 35% instead of 25%, and memory is no limit.
 
-A build is listed for NVIDIA or AMD from the brand BuildWatch tested it on, or, when BuildWatch doesn't list it, from the brands with at least 10 PortWatch reports.
+A build is listed for NVIDIA or AMD when BuildWatch tested it on that brand, or when PortWatch's players report it works there (at least half the frame rate of its best brand, as the site labels it). In each brand's column, PortWatch's frame rate on that brand replaces its overall one once it has 5 reports.
+
+A build is only recommended with a confidence of at least 0.4: about 60 PortWatch testers, or one verified BuildWatch test. Between equal scores, the higher confidence comes first.
 
 ### Project layout
 
