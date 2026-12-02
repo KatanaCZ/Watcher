@@ -911,9 +911,9 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'ago.now': 'just now', 'ago.min': '{0} min ago', 'ago.h': '{0} h ago', 'ago.hm': '{0} h {1} ago', 'ago.d1': '1 day ago', 'ago.d': '{0} days ago',
       's.general': 'General', 's.language': 'Language', 's.languageHelp': 'Automatic follows the Windows language.', 's.langAuto': 'Automatic (system)',
       's.checks': 'Checks', 's.siteData': 'Site data', 's.siteDataHelp': 'How often community.json and tracker.json are read. The Lab recalculates about every 15 min.',
-      's.ghFollow': 'Follow commits', 's.ghFollowHelp': 'Reads the last commit of each repository through the GitHub API.',
-      's.ghEvery': 'Frequency', 's.ghEveryHelp': 'Without a token: 60 requests/h, so 30 min minimum is advised. With a token: 5 min is fine.',
-      's.token': 'GitHub token', 's.tokenNone': 'A “no scope” token is enough. Stored on this PC only.', 's.tokenSaved': 'A token is saved. Leave empty to keep it.',
+      's.ghFollow': 'Follow commits', 's.ghFollowHelp': 'Reads the last commit of each repository on GitHub.',
+      's.ghEvery': 'Frequency', 's.ghEveryHelp': 'No GitHub account needed: without a token, Watcher reads each repository’s public commit feed, which has no hourly limit. 15 min is a good pace.',
+      's.token': 'GitHub token', 's.tokenNone': 'Optional. With a token (“no scope” is enough), Watcher uses the GitHub API and also gets the link to DMCA notices. Stored on this PC only.', 's.tokenSaved': 'A token is saved. Leave empty to keep it.',
       's.clearToken': 'Delete the saved token',
       's.notify': 'Windows notifications', 's.notifyHelp': 'Master switch (also in the tray icon menu).',
       's.nRank': 'Rank change', 's.nScore': 'Score change', 's.threshold': 'Minimum score change', 's.thresholdHelp': 'Smaller moves are ignored.',
@@ -949,7 +949,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'm.err.nousable': 'No usable build in community.json (“status” or “testers” fields changed?).',
       'm.warn.tracker': 'tracker.json is no longer recognised: push dates and tracker time unavailable.',
       'm.warn.tracker_http': 'tracker.json is unavailable (HTTP {0}): push dates unavailable.',
-      'm.gh.ratelimit': 'GitHub limit reached: add a token in Settings', 'm.gh.badtoken': 'GitHub token rejected (401): check it in Settings', 'm.gh.other': 'GitHub: {0}',
+      'm.gh.ratelimit': 'GitHub limit reached: add a token in Settings', 'm.gh.busy': 'GitHub is limiting requests for now: Watcher will try again at the next check.', 'm.gh.badtoken': 'GitHub token rejected (401): check it in Settings', 'm.gh.other': 'GitHub: {0}',
     },
     fr: {
       'u.title': 'Dépôts indisponibles',
@@ -1058,9 +1058,9 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'ago.now': 'à l’instant', 'ago.min': 'il y a {0} min', 'ago.h': 'il y a {0} h', 'ago.hm': 'il y a {0} h {1}', 'ago.d1': 'il y a 1 jour', 'ago.d': 'il y a {0} jours',
       's.general': 'Général', 's.language': 'Langue', 's.languageHelp': 'Automatique suit la langue de Windows.', 's.langAuto': 'Automatique (système)',
       's.checks': 'Vérifications', 's.siteData': 'Données du site', 's.siteDataHelp': 'Fréquence de lecture de community.json et tracker.json. Le Lab recalcule environ toutes les 15 min.',
-      's.ghFollow': 'Suivre les commits', 's.ghFollowHelp': 'Lit le dernier commit de chaque dépôt via l’API GitHub.',
-      's.ghEvery': 'Fréquence', 's.ghEveryHelp': 'Sans token : 60 requêtes/h, donc 30 min minimum conseillé. Avec token : 5 min possible.',
-      's.token': 'Token GitHub', 's.tokenNone': 'Token « no scope » suffisant. Stocké seulement sur ce PC.', 's.tokenSaved': 'Un token est enregistré. Laisse vide pour le garder.',
+      's.ghFollow': 'Suivre les commits', 's.ghFollowHelp': 'Lit le dernier commit de chaque dépôt sur GitHub.',
+      's.ghEvery': 'Fréquence', 's.ghEveryHelp': 'Pas besoin de compte GitHub : sans token, Watcher lit le flux public des commits de chaque dépôt, sans limite horaire. 15 min est un bon rythme.',
+      's.token': 'Token GitHub', 's.tokenNone': 'Facultatif. Avec un token (« no scope » suffit), Watcher passe par l’API GitHub et récupère aussi le lien des avis DMCA. Stocké seulement sur ce PC.', 's.tokenSaved': 'Un token est enregistré. Laisse vide pour le garder.',
       's.clearToken': 'Supprimer le token enregistré',
       's.notify': 'Notifications Windows', 's.notifyHelp': 'Interrupteur général (aussi dans le menu de l’icône).',
       's.nRank': 'Changement de rang', 's.nScore': 'Changement de score', 's.threshold': 'Écart de score minimal', 's.thresholdHelp': 'Ignore les variations plus petites.',
@@ -1096,7 +1096,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'm.err.nousable': 'Aucun build exploitable dans community.json (champs « status » ou « testers » changés ?).',
       'm.warn.tracker': 'tracker.json n’est plus reconnu : dates de push et heure du tracker indisponibles.',
       'm.warn.tracker_http': 'tracker.json est indisponible (HTTP {0}) : dates de push indisponibles.',
-      'm.gh.ratelimit': 'Limite GitHub atteinte : ajoute un token dans les paramètres', 'm.gh.badtoken': 'Token GitHub refusé (401) : vérifie-le dans les paramètres', 'm.gh.other': 'GitHub : {0}',
+      'm.gh.ratelimit': 'Limite GitHub atteinte : ajoute un token dans les paramètres', 'm.gh.busy': 'GitHub limite les requêtes pour le moment : Watcher réessaiera à la prochaine vérification.', 'm.gh.badtoken': 'Token GitHub refusé (401) : vérifie-le dans les paramètres', 'm.gh.other': 'GitHub : {0}',
     },
   };
   let lang = (navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
@@ -1587,6 +1587,10 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   /* ---------- what's new, shown once after an update ---------- */
   // Each version's news, written for the app (not copied from the English release notes).
   const WHATS_NEW = {
+    '1.6.1': {
+      en: [['No more GitHub limit', 'Without a GitHub account, Watcher could hit GitHub’s limit of 60 requests an hour and stop seeing new commits. It now reads each repository’s public commit feed, which has no such limit: no account or token needed. Commits are also checked every 15 minutes by default.']],
+      fr: [['Fini la limite GitHub', 'Sans compte GitHub, Watcher pouvait atteindre la limite de 60 requêtes par heure de GitHub et ne plus voir les nouveaux commits. Il lit maintenant le flux public des commits de chaque dépôt, qui n’a pas cette limite : aucun compte ni token nécessaire. Les commits sont aussi vérifiés toutes les 15 minutes par défaut.']],
+    },
     '1.6.0': {
       en: [
         ['New releases of your favourites', 'When a build you starred publishes a new version on GitHub, Watcher tells you clearly: a notification that stays on screen with a “See the release” button, and a banner at the top of the window until you dismiss it.'],

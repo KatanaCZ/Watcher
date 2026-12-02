@@ -120,7 +120,7 @@ impl Default for Config {
         Self {
             interval_min: 15,
             github_enabled: true,
-            github_interval_min: 30,
+            github_interval_min: 15,
             github_token: None,
             notify: true,
             notify_rank: true,
@@ -1275,13 +1275,10 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
             }
         }
     }
-    // Without a token GitHub allows 60 requests an hour, and even an unchanged answer (304) counts.
-    // Stay under it: at most what one interval may spend, the repositories checked longest ago first.
-    let budget = if cfg.github_token.is_some() {
-        usize::MAX
-    } else {
-        ((55 * cfg.github_interval_min / 60) as usize).clamp(5, 55)
-    };
+    // With a token, commits come from the GitHub API (5,000 requests an hour, and its 451 answers link
+    // the DMCA notice). Without one, from each repository's public commits.atom feed: the API would only
+    // allow 60 requests an hour for the whole connection, which a few dozen repositories use up.
+    let use_api = cfg.github_token.is_some();
     // Taken-down or missing repositories are only asked about again once a day.
     let t0 = now();
     repos.retain(|r| {
@@ -1290,19 +1287,18 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
         match st.gh_blocked.get(&key) {
             None => true,
             // A takedown seen before notices were kept: ask again after an hour to get the notice link.
-            Some(b) if b.code == 451 && b.notice.is_none() => age >= 3600,
+            Some(b) if b.code == 451 && b.notice.is_none() && use_api => age >= 3600,
             Some(_) => age >= BLOCKED_RECHECK,
         }
     });
     repos.sort_by_key(|r| st.gh_seen.get(&r.repo.to_lowercase()).copied().unwrap_or(0));
-    repos.truncate(budget);
     let mut news = Vec::new();
     st.github_msg = None;
     for RepoRef { repo, id, name, rank, srcs } in repos {
         let key = repo.to_lowercase();
         st.gh_seen.insert(key.clone(), now());
         let etag = st.commits.get(&key).and_then(|c| c.etag.clone());
-        let url = format!("https://api.github.com/repos/{repo}/commits?per_page=1");
+        let url = if use_api { format!("https://api.github.com/repos/{repo}/commits?per_page=1") } else { format!("https://github.com/{repo}/commits.atom") };
         match get(agent, &url, etag.as_deref(), cfg.github_token.as_deref()) {
             Ok(None) => {
                 if st.gh_blocked.remove(&key).is_some() {
@@ -1313,15 +1309,28 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
                 if st.gh_blocked.remove(&key).is_some() {
                     st.log_src("", "commit", Some(&id), Msg::new("repo.back", [name.clone()]));
                 }
-                let Ok(arr) = serde_json::from_str::<Value>(&body) else { continue };
-                let Some(c) = arr.get(0) else { continue };
-                let commit = Commit {
-                    sha: c["sha"].as_str().unwrap_or_default().to_string(),
-                    date: c["commit"]["committer"]["date"].as_str().or(c["commit"]["author"]["date"].as_str()).unwrap_or_default().to_string(),
-                    message: c["commit"]["message"].as_str().unwrap_or_default().lines().next().unwrap_or_default().to_string(),
-                    url: c["html_url"].as_str().unwrap_or_default().to_string(),
-                    etag,
+                let commit = if use_api {
+                    let Ok(arr) = serde_json::from_str::<Value>(&body) else { continue };
+                    let Some(c) = arr.get(0) else { continue };
+                    Commit {
+                        sha: c["sha"].as_str().unwrap_or_default().to_string(),
+                        date: c["commit"]["committer"]["date"].as_str().or(c["commit"]["author"]["date"].as_str()).unwrap_or_default().to_string(),
+                        message: c["commit"]["message"].as_str().unwrap_or_default().lines().next().unwrap_or_default().to_string(),
+                        url: c["html_url"].as_str().unwrap_or_default().to_string(),
+                        etag,
+                    }
+                } else {
+                    let Some(c) = parse_commit_feed(&body, etag) else {
+                        log_line(&format!("github {repo}: commits feed not understood"));
+                        continue;
+                    };
+                    c
                 };
+                // A feed answer from before a switch of source (API <-> feed) is the same commit.
+                if st.commits.get(&key).is_some_and(|o| o.sha.starts_with(&commit.sha) || commit.sha.starts_with(&o.sha)) {
+                    st.commits.insert(key, commit);
+                    continue;
+                }
                 if let Some(old) = st.commits.get(&key) {
                     if old.sha != commit.sha {
                         let msg = Msg::new("commit", [name.clone(), commit.message.clone()]);
@@ -1335,7 +1344,7 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
                 log_line(&format!("github {repo}: {e} (token: {})", cfg.github_token.is_some()));
                 // 403/429 = rate limit: stop for this round.
                 if e.contains("403") || e.contains("429") {
-                    st.github_msg = Some(Msg::plain("gh.ratelimit"));
+                    st.github_msg = Some(Msg::plain(if use_api { "gh.ratelimit" } else { "gh.busy" }));
                     break;
                 }
                 if e.contains("401") {
@@ -1954,22 +1963,50 @@ fn xml_text(s: &str) -> String {
     s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
 }
 
+/// The newest `<entry>` of a GitHub Atom feed.
+fn first_entry(xml: &str) -> Option<&str> {
+    let entry = &xml[xml.find("<entry>")?..];
+    Some(&entry[..entry.find("</entry>")?])
+}
+
+/// Text between two markers inside an entry.
+fn between(entry: &str, a: &str, b: &str) -> Option<String> {
+    let i = entry.find(a)? + a.len();
+    let j = entry[i..].find(b)? + i;
+    Some(entry[i..j].trim().to_string())
+}
+
+/// The `href` of an entry's `<link>`, whatever the order of its attributes. GitHub pages only.
+fn entry_link(entry: &str) -> Option<String> {
+    let tag = &entry[entry.find("<link")?..];
+    let tag = &tag[..tag.find('>')?];
+    between(tag, "href=\"", "\"").map(|u| xml_text(&u)).filter(|u| u.starts_with("https://github.com/"))
+}
+
 /// The newest entry of a GitHub releases.atom feed.
 fn parse_release_feed(xml: &str) -> Option<Release> {
-    let entry = &xml[xml.find("<entry>")?..];
-    let entry = &entry[..entry.find("</entry>")?];
-    let between = |a: &str, b: &str| -> Option<String> {
-        let i = entry.find(a)? + a.len();
-        let j = entry[i..].find(b)? + i;
-        Some(entry[i..j].trim().to_string())
-    };
-    let url = between("<link rel=\"alternate\" type=\"text/html\" href=\"", "\"").filter(|u| u.starts_with("https://github.com/"))?;
+    let entry = first_entry(xml)?;
     Some(Release {
-        id: between("<id>", "</id>")?,
-        title: xml_text(&between("<title>", "</title>").unwrap_or_default()),
-        url,
-        date: between("<updated>", "</updated>").unwrap_or_default(),
+        id: between(entry, "<id>", "</id>")?,
+        title: xml_text(&between(entry, "<title>", "</title>").unwrap_or_default()),
+        url: entry_link(entry)?,
+        date: between(entry, "<updated>", "</updated>").unwrap_or_default(),
         etag: None,
+    })
+}
+
+/// The newest commit of a GitHub commits.atom feed (public, outside the API's hourly limit).
+fn parse_commit_feed(xml: &str, etag: Option<String>) -> Option<Commit> {
+    let entry = first_entry(xml)?;
+    let id = between(entry, "<id>", "</id>")?;
+    let sha = id.rsplit('/').next().filter(|s| s.len() >= 7 && s.chars().all(|c| c.is_ascii_hexdigit()))?.to_string();
+    let title = xml_text(&between(entry, "<title>", "</title>").unwrap_or_default());
+    Some(Commit {
+        sha,
+        date: between(entry, "<updated>", "</updated>").unwrap_or_default(),
+        message: title.lines().next().unwrap_or_default().trim().to_string(),
+        url: entry_link(entry).unwrap_or_default(),
+        etag,
     })
 }
 

@@ -122,6 +122,7 @@ fn template(lang: Lang, key: &str) -> Option<&'static str> {
         "warn.tracker" => ("tracker.json is no longer recognised: push dates and tracker time unavailable.", "tracker.json n'est plus reconnu : dates de push et heure du tracker indisponibles."),
         "warn.tracker_http" => ("tracker.json is unavailable (HTTP {0}): push dates unavailable.", "tracker.json est indisponible (HTTP {0}) : dates de push indisponibles."),
         "gh.ratelimit" => ("GitHub limit reached: add a token in Settings", "Limite GitHub atteinte : ajoute un token dans les paramètres"),
+        "gh.busy" => ("GitHub is limiting requests for now: Watcher will try again at the next check.", "GitHub limite les requêtes pour le moment : Watcher réessaiera à la prochaine vérification."),
         "gh.badtoken" => ("GitHub token rejected (401): check it in Settings", "Token GitHub refusé (401) : vérifie-le dans les paramètres"),
         "gh.other" => ("GitHub: {0}", "GitHub : {0}"),
         // notifications

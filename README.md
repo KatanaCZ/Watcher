@@ -127,8 +127,8 @@ Everything is editable from the **Settings** panel. Settings are stored in `%APP
 | `notify_releases` | `fav` | Builds' new releases: `fav` (favourites, on screen), `all` or `off` |
 | `interval_min` | `15` | Minutes between checks of the site's data |
 | `github_enabled` | `true` | Read the last commit of each build's repository |
-| `github_interval_min` | `30` | Minutes between GitHub checks (minimum 5) |
-| `github_token` | none | Optional GitHub token, see below |
+| `github_interval_min` | `15` | Minutes between GitHub checks (minimum 5) |
+| `github_token` | none | Optional GitHub token, see below (not needed) |
 | `notify` | `true` | Master switch for notifications |
 | `notify_rank` / `notify_score` | `true` | Rank and score changes |
 | `score_threshold` | `0.1` | Smallest score change, in points, that triggers a notification |
@@ -146,7 +146,9 @@ Everything is editable from the **Settings** panel. Settings are stored in `%APP
 
 ### GitHub token
 
-Without a token, the GitHub API allows 60 requests per hour, and even an unchanged answer counts. Watcher therefore checks commits every 30 minutes by default and never spends more than that budget allows in one round: when more repositories are listed than it can check at once, it checks those it looked at longest ago first, so every repository comes round in turn. A personal access token with **no scopes** raises the limit to 5,000 requests per hour, so you can check every 5 minutes. Create one under GitHub → Settings → Developer settings → Personal access tokens, and paste it in Settings. It is stored only in your local `config.json` and is never shown back in the window.
+You don't need a GitHub account. Without a token, Watcher reads each repository's public commit and release feeds on github.com, which have no hourly limit, so it works the same for everyone.
+
+A personal access token with **no scopes** is optional. With one, Watcher reads commits through the GitHub API instead (5,000 requests per hour), which also gives it the link to GitHub's DMCA notice when a repository is taken down. Create one under GitHub → Settings → Developer settings → Personal access tokens, and paste it in Settings. It is stored only in your local `config.json` and is never shown back in the window.
 
 ### Files and uninstalling
 
