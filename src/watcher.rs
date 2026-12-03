@@ -113,8 +113,6 @@ pub struct Config {
     pub last_version: String,
     /// Builds' own releases: "fav" (favourites, shown on screen), "all" or "off".
     pub notify_releases: String,
-    /// Last time the window was shown (Unix seconds), for the “since last visit” block.
-    pub last_window_at: u64,
 }
 
 impl Default for Config {
@@ -154,14 +152,8 @@ impl Default for Config {
             check_updates: true,
             last_version: String::new(),
             notify_releases: "fav".into(),
-            last_window_at: 0,
         }
     }
-}
-
-/// Updates `last_window_at` when the UI reports the window became visible.
-pub fn set_last_window_shown(c: &mut Config, now: u64) {
-    c.last_window_at = now;
 }
 
 impl Config {
@@ -238,7 +230,6 @@ pub fn config_after_reset_settings(current: &Config) -> Config {
     Config {
         favorites: current.favorites.clone(),
         last_version: current.last_version.clone(),
-        last_window_at: current.last_window_at,
         ..Config::default()
     }
 }
@@ -2886,42 +2877,20 @@ mod tests {
     }
 
     #[test]
-    fn config_default_last_window_at_zero() {
-        assert_eq!(Config::default().last_window_at, 0);
+    fn config_deserialize_legacy_last_window_at_ignored() {
+        let c: Config = serde_json::from_str(r#"{"interval_min":15,"last_window_at":1700000000}"#).unwrap();
+        assert_eq!(c.interval_min, 15);
     }
 
     #[test]
-    fn config_deserialize_without_last_window_at() {
-        let c: Config = serde_json::from_str(r#"{"interval_min":15}"#).unwrap();
-        assert_eq!(c.last_window_at, 0);
-    }
-
-    #[test]
-    fn touch_last_window_at_updates_only_field() {
-        let mut c = Config::default();
-        c.last_window_at = 1_700_000_000;
-        let v = c.public();
-        assert_eq!(v["last_window_at"].as_u64(), Some(1_700_000_000));
-    }
-
-    #[test]
-    fn window_shown_sets_last_window_at() {
-        let mut c = Config::default();
-        set_last_window_shown(&mut c, 1_800_000_000);
-        assert_eq!(c.last_window_at, 1_800_000_000);
-    }
-
-    #[test]
-    fn config_after_reset_settings_keeps_visit_markers() {
+    fn config_after_reset_settings_keeps_version_markers() {
         let mut c = Config::default();
         c.interval_min = 99;
         c.last_version = "1.5.0".into();
-        c.last_window_at = 1_700_000_000;
         c.favorites = vec!["build-a".into()];
         let r = config_after_reset_settings(&c);
         assert_eq!(r.favorites, c.favorites);
         assert_eq!(r.last_version, "1.5.0");
-        assert_eq!(r.last_window_at, 1_700_000_000);
         assert_eq!(r.interval_min, Config::default().interval_min);
     }
 
@@ -3091,24 +3060,18 @@ mod tests {
 
     #[test]
     fn write_ui_fixture_json() {
-        let t = now();
         let mut cfg = Config::default();
         cfg.pw_enabled = true;
         cfg.bw_enabled = true;
         cfg.view = "wt".into();
-        cfg.last_window_at = t.saturating_sub(7200);
         let (st, fixture_favs) = fixture_saved_live();
         if !fixture_favs.is_empty() {
             cfg.favorites = fixture_favs;
-        }
-        if st.community.is_none() {
-            cfg.last_window_at = t.saturating_sub(3600);
         }
         let json = payload(&cfg, &st, false);
         let out = PathBuf::from("target/ui-fixture.json");
         fs::create_dir_all("target").expect("target dir");
         fs::write(&out, &json).expect("write fixture");
-        assert!(json.contains("last_window_at"), "fixture must expose last_window_at");
         assert!(json.contains("\"wt\""), "fixture must include wt payload");
     }
 

@@ -142,7 +142,7 @@
     if (booted) return;
     booted = true;
     const doc = win.document;
-    const linesBefore = () => doc.querySelectorAll('#since-lines li').length;
+    const podiumSlots = () => doc.querySelectorAll('#podium-inner .podium-slot').length;
     win.pw?.resetSessionUiState?.();
     const fixture = patchFixture();
     win.pw.update(fixture);
@@ -153,15 +153,11 @@
       const pick = list[1]?.id || list[0]?.id;
       if (pick) win.pw?.selectBuild?.(pick);
     }
-    const n1 = linesBefore();
-    const bumped = structuredClone(fixture);
-    bumped.config = { ...fixture.config, last_window_at: Math.floor(Date.now() / 1000) };
-    win.pw.update(bumped);
-    afterUpdate(win);
-    const n2 = linesBefore();
-    const anchorOk = n2 === n1 && n1 > 0;
-    status.textContent = `view ${fixture.config?.view || '?'} · lang ${fixture.lang} · surface ${surface || 'default'} · since anchor ${anchorOk ? 'ok' : 'CHECK'}`;
-    if (!anchorOk) console.warn('since anchor: line count changed after last_window_at bump', n1, n2);
+    const nSlots = podiumSlots();
+    status.textContent = `view ${fixture.config?.view || '?'} · lang ${fixture.lang} · surface ${surface || 'default'} · podium slots ${nSlots}`;
+    if (nSlots === 0 && (fixture.wt?.ranked?.length || fixture.ranked?.length)) {
+      console.warn('podium: expected slots when ranked data present');
+    }
   };
 
   const reloadUi = () => {

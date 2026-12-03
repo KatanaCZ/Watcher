@@ -18,14 +18,14 @@
 <br>
 
 <p align="center">
-  <img src="docs/screenshot-watcher.png" alt="Watcher view: the combined ranking leader, recommendations by PC type and the Watcher ranking" width="860">
+  <img src="docs/screenshot-watcher.png" alt="Watcher view: live top-3 podium, recommendations by PC type and the Watcher ranking" width="860">
 </p>
 
 ## Overview
 
 Two sites keep public leaderboards of the community builds trying to run GTA VI on PC. [PortWatch VI](https://portwatch-vi.xyz/) ranks them with scores reported by its Lab testers; [BuildWatch](https://buildwatch.online/) tests them on its own PC and scores them its way. Watcher reads the data each site uses, ranks the builds the same way they do, and runs quietly in the notification area. When a build changes rank, gains or loses score, enters or leaves a race, or when its repository gets a new commit, you get a Windows notification.
 
-The window opens on a **since your last visit** summary, shows the race leader on one line, then your **which build for your PC** recommendations, and the full race as a **list with a detail panel**: pick a build to see scores, metrics, PC fit and more in tabs. On a narrow window the detail opens as an overlay; on a wide one it stays beside the list. **↑** and **↓** move the selection, **Enter** opens the detail overlay, **Esc** closes it, and **F** opens **Filters**.
+The window opens on a **live top-3 podium** (2nd, 1st and 3rd with gold, silver and bronze styling, following the active view’s ranking and filters), then your **which build for your PC** recommendations, and the full race as a **list with a detail panel**: pick a build—or click a podium place—to see scores, metrics, PC fit and more in tabs. On a narrow window the detail opens as an overlay; on a wide one it stays beside the list. **↑** and **↓** move the selection, **Enter** opens the detail overlay, **Esc** closes it, and **F** opens **Filters**.
 
 The two sites score builds in different ways, so their numbers can't be compared directly. Watcher keeps a view for each site as it publishes it, and adds a third one: its own **Watcher ranking**, which brings both sites' measures onto one scale, combines them according to how much each can be trusted, and recommends builds for low-end, mid-range and high-end PCs.
 
@@ -34,11 +34,11 @@ It is a single 2.6 MB executable. There is nothing to install, no background ser
 ## Features
 
 - **Watcher ranking** — one score per build, computed from both sites' measures (progress, frame rate, stability, graphics, story) with a confidence level, and each site's own score shown next to it. [How it is calculated](#the-watcher-score).
-- **Recommendations by PC** — the best builds for low-end (8 GB VRAM), mid-range (12 GB) and high-end (16 GB+) PCs, separately for NVIDIA and AMD, in a compact block under the leader. When no build has been tested for a combination, Watcher says so instead of guessing.
+- **Live top-3 podium** — the top three builds in the current view (gold, silver and bronze, with a live badge), respecting GPU and other filters; click a place to select that build, or use **See full ranking** to jump to the list.
+- **Recommendations by PC** — the best builds for low-end (8 GB VRAM), mid-range (12 GB) and high-end (16 GB+) PCs, separately for NVIDIA and AMD, in a compact block under the podium. When no build has been tested for a combination, Watcher says so instead of guessing.
 - **Score history** — every score change is kept, and the detail panel shows a small line of how the build has moved, in all three views.
 - **Three views, one at a time** — a switch at the top moves between the Watcher, PortWatch VI and BuildWatch views. Each site keeps its own ranking, change log, error handling and colour scheme, and Watcher remembers which view you had open.
 - **List and detail** — the race is a scrollable list; the detail panel shows the selected build's scores, metrics, PC compatibility, releases, commits and change log in tabs.
-- **Since your last visit** — when you reopen the window, a short list sums up rank and score moves, new builds, and releases since you last had it open.
 - **PortWatch VI view** — every build being tested in PortWatch Lab, ranked by community score; the detail panel has progress, milestones (exe runs → playable), frame rate, render quality, VRAM use and crash rate.
 - **Filters** — one **Filters** button opens GPU brand and system choices. In the Watcher view you can limit the race to NVIDIA or AMD builds. In PortWatch VI and BuildWatch, show only builds that run on AMD or NVIDIA, Windows or Linux. PortWatch builds use the site's own "runs on" rule (5+ reports, at least half the best frame rate); a brand where a build runs badly is shown struck through.
 - **Builds' own releases** — the detail panel shows the build's latest GitHub release, with a link to it. When a build you starred publishes a new one, Watcher tells you clearly: a notification that stays on screen with a "See the release" button, and a banner at the top of the window until you dismiss it. Releases are read from GitHub's public release feed, so they don't count against the API's hourly limit.
@@ -49,7 +49,7 @@ It is a single 2.6 MB executable. There is nothing to install, no background ser
 - **Last commit per build** — date, hash and message of the latest commit on each build's GitHub repository, colour-coded by freshness, in the detail panel. Sort the race by most recent commit from **Filters**.
 - **Notifications** — native Windows notifications for rank changes, score changes, status changes (BuildWatch), new builds, builds leaving the race and new commits. Choose which sites send them, turn each kind on or off, and filter by minimum score change, top N or favourites. Each notification names its site.
 - **Favourites** — star the builds you care about and filter both the view and the notifications.
-- **Change log** — a history of everything that moved, with a badge on each list row for 24 hours after a change.
+- **Change log** — a history of everything that moved (rank, score, new builds, releases), with a badge on each list row for 24 hours after a change and the full history in the detail panel.
 - **Light on your PC** — conditional requests (`ETag`) mean an unchanged check costs almost nothing, for the sites and for your connection. When the window is closed to the tray, its web engine is shut down entirely, so Watcher runs in about 30 MB of memory in the background.
 - **Clear error handling** — a temporary network problem keeps the last data on screen with an "offline" notice. If the site's data format changes, Watcher stops, says so plainly and does not send false alerts.
 - **English and French** — follows the Windows display language by default, switchable in Settings.
@@ -60,13 +60,13 @@ It is a single 2.6 MB executable. There is nothing to install, no background ser
 The screenshot at the top shows the Watcher view. The PortWatch VI view follows that site's own ranking:
 
 <p align="center">
-  <img src="docs/screenshot-main.png" alt="Watcher PortWatch VI view showing the current leader and the race" width="860">
+  <img src="docs/screenshot-main.png" alt="Watcher PortWatch VI view with the live podium and the race" width="860">
 </p>
 
 The BuildWatch view takes on that site's purple-to-orange palette:
 
 <p align="center">
-  <img src="docs/screenshot-buildwatch.png" alt="Watcher BuildWatch view showing the best verified build and the BuildWatch race" width="860">
+  <img src="docs/screenshot-buildwatch.png" alt="Watcher BuildWatch view with the live podium and the BuildWatch race" width="860">
 </p>
 
 Every option lives in a side panel:

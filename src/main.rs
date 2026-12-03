@@ -386,11 +386,6 @@ fn main() {
                             apply(c.sanitized());
                         }
                     }
-                    "window-shown" => {
-                        let mut c = config.lock().unwrap().clone();
-                        watcher::set_last_window_shown(&mut c, watcher::now());
-                        apply(c);
-                    }
                     "open-notif-settings" => { let _ = Command::new("explorer").arg("ms-settings:notifications").spawn(); }
                     "quit" => *control_flow = ControlFlow::Exit,
                     _ => {}

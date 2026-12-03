@@ -55,7 +55,7 @@ Screenshot example: `?bare=1&view=wt&select=1`
 
 ## Pure helpers
 
-`pure-vectors.js` holds duplicated expected outputs for `sinceNetLines` and `filterSummaryText`. Run in the browser console or with Node:
+`pure-vectors.js` holds duplicated expected outputs for `podiumBuilds` and `filterSummaryText`. Run in the browser console or with Node:
 
 ```bash
 node tools/ui-harness/pure-vectors.js

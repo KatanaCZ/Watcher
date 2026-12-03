@@ -439,17 +439,100 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
 .detail-method h4 { margin: 0 0 6px; color: var(--cyan); font-size: 13px; }
 .detail-method ul { margin: 6px 0 0; padding-left: 18px; }
 .redesign-shell { padding: 12px 0 8px; display: flex; flex-direction: column; gap: 12px; }
-.since { padding: 14px 18px; }
-.since h2 { font-family: var(--display); font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); margin: 0 0 10px; }
-.since ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-.since li { font-size: 13.5px; color: var(--ink-2); }
-.since li b { color: var(--ink); font-weight: 600; }
-#since-partial { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
-#since-see-all { margin-top: 10px; font-size: 12.5px; color: var(--cyan); background: none; border: 0; padding: 0; font-weight: 600; cursor: pointer; }
-.leader-line { padding: 12px 18px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.leader-line .lbl { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-#leader-line-name { font-family: var(--display); font-size: 20px; font-weight: 700; margin: 0; cursor: pointer; border: 0; background: none; color: var(--ink); padding: 0; }
-#leader-line-score { font-family: var(--display); font-size: 22px; font-weight: 700; color: var(--cyan); margin-left: auto; }
+#podium-block {
+  --p-av: clamp(28px, 3.4vw, 38px);
+  --p-av1: clamp(34px, 4.2vw, 46px);
+  --p-crown: clamp(12px, 1.6vw, 16px);
+  --p-medal: clamp(9px, 1.1vw, 11px);
+  --p-name: clamp(10.5px, 1.25vw, 12.5px);
+  --p-name1: clamp(11.5px, 1.45vw, 14px);
+  --p-score: clamp(14px, 1.9vw, 19px);
+  --p-score1: clamp(19px, 2.8vw, 28px);
+  --p-step1: clamp(16px, 3.1vw, 34px);
+  --p-step2: clamp(12px, 2.2vw, 22px);
+  --p-step3: clamp(8px, 1.5vw, 14px);
+  --p-scale1: clamp(1, 0.006vw + 0.94, 1.05);
+  padding: clamp(8px, 1vw, 10px) clamp(8px, 1.2vw, 12px) clamp(8px, 1vw, 10px);
+  overflow: visible;
+  background: radial-gradient(ellipse 70% 90% at 50% 110%, rgba(var(--c-rgb), .22), transparent 62%),
+    radial-gradient(ellipse 40% 55% at 50% 0%, rgba(255, 200, 90, .12), transparent 70%), var(--panel);
+}
+@media (min-width: 1000px) {
+  #podium-block { max-height: none; }
+}
+.podium-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.podium-head h2 { font-family: var(--display); font-size: clamp(10px, 1.1vw, 12px); font-weight: 700; letter-spacing: clamp(.08em, .02vw + .1em, .16em); text-transform: uppercase; color: var(--cyan); margin: 0; text-shadow: 0 0 14px rgba(var(--c-rgb), .55); flex: 1 1 auto; min-width: 0; }
+.podium-live { display: inline-flex; align-items: center; gap: 5px; font: clamp(9px, 1vw, 11px) var(--mono); font-weight: 700; color: var(--green); letter-spacing: .06em; text-transform: uppercase; padding: 3px clamp(6px, 1vw, 10px); border-radius: 999px; border: 1px solid rgba(43, 255, 176, .35); background: rgba(43, 255, 176, .08); box-shadow: 0 0 16px rgba(43, 255, 176, .2); flex: none; }
+.podium-live .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); flex: none; animation: pulse 2s infinite; }
+.podium-wrap { position: relative; overflow: visible; }
+.podium-stage { display: flex; align-items: flex-end; justify-content: center; gap: clamp(4px, 0.9vw, 8px); min-height: clamp(88px, 11vw, 118px); padding: 6px 0 0; position: relative; z-index: 1; overflow: visible; }
+.podium-slot { flex: 1 1 0; max-width: min(235px, 34vw); min-width: 0; display: flex; flex-direction: column; align-items: stretch; text-align: center; border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; overflow: visible; }
+.podium-slot.place-1 { order: 2; z-index: 3; }
+.podium-slot.place-2 { order: 1; z-index: 2; }
+.podium-slot.place-3 { order: 3; z-index: 1; }
+.podium-card { width: 100%; border: 1px solid var(--line); background: var(--panel-2); border-radius: clamp(6px, 0.8vw, 8px) clamp(6px, 0.8vw, 8px) 4px 4px;
+  padding: clamp(6px, 0.9vw, 10px) clamp(5px, 0.75vw, 8px) clamp(6px, 0.8vw, 9px); display: flex; flex-direction: column; align-items: center; gap: clamp(2px, 0.4vw, 4px); position: relative; overflow: hidden; }
+.podium-card::after { content: ""; position: absolute; inset: -40% -20% auto -20%; height: 55%; background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.12) 50%, transparent 60%); transform: translateX(-120%); pointer-events: none; }
+body:not(.no-anim) #podium-block .place-1 .podium-card::after { animation: podium-shine .55s ease .35s 1 both; }
+.podium-step { width: 100%; margin-top: 0; border-radius: 2px 2px 4px 4px; border: 1px solid var(--line); position: relative; flex: none; }
+.place-1 .podium-step { height: var(--p-step1); border-color: rgba(255, 200, 90, .55); background: linear-gradient(180deg, rgba(255, 200, 90, .55) 0%, rgba(255, 160, 40, .2) 45%, rgba(255, 200, 90, .08) 100%); box-shadow: 0 6px 28px rgba(255, 200, 90, .35), inset 0 1px 0 rgba(255,255,255,.25); }
+.place-2 .podium-step { height: var(--p-step2); border-color: rgba(200, 220, 235, .4); background: linear-gradient(180deg, rgba(200, 220, 235, .45) 0%, rgba(140, 170, 200, .15) 100%); box-shadow: 0 4px 16px rgba(180, 200, 220, .2); }
+.place-3 .podium-step { height: var(--p-step3); border-color: rgba(205, 155, 106, .45); background: linear-gradient(180deg, rgba(205, 155, 106, .5) 0%, rgba(160, 110, 70, .15) 100%); box-shadow: 0 3px 12px rgba(205, 155, 106, .22); }
+.place-1 .podium-card { transform: translateY(clamp(-1px, -0.15vw, -2px)) scale(var(--p-scale1)); transform-origin: center bottom; border-color: rgba(255, 200, 90, .65); box-shadow: 0 0 32px rgba(255, 200, 90, .22), 0 0 60px rgba(var(--c-rgb), .12), inset 0 0 0 1px rgba(255, 200, 90, .25); background: linear-gradient(165deg, rgba(255, 200, 90, .14) 0%, var(--panel-2) 48%); }
+.place-2 .podium-card { border-color: rgba(190, 210, 230, .4); box-shadow: 0 0 18px rgba(190, 210, 230, .12); }
+.place-3 .podium-card { border-color: rgba(205, 155, 106, .38); box-shadow: 0 0 14px rgba(205, 155, 106, .1); }
+.podium-crown { font-size: var(--p-crown); line-height: 1; color: var(--gold); filter: drop-shadow(0 0 8px rgba(255, 200, 90, .8)); margin: -2px 0 0; }
+.podium-medal { font-family: var(--display); font-size: var(--p-medal); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 2px clamp(5px, 0.9vw, 10px); border-radius: 999px; line-height: 1.35; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-1 .podium-medal { color: #1a1208; background: linear-gradient(180deg, #ffe9a8, #ffc85a); border: 1px solid rgba(255, 230, 160, .9); box-shadow: 0 0 14px rgba(255, 200, 90, .55); }
+.place-2 .podium-medal { color: #e8f4fc; background: linear-gradient(180deg, #d8e8f4, #98b8d0); border: 1px solid rgba(200, 220, 235, .7); }
+.place-3 .podium-medal { color: #fff0e0; background: linear-gradient(180deg, #e8c8a0, #c89460); border: 1px solid rgba(224, 180, 138, .7); }
+.podium-rank-wm { position: absolute; top: 2px; right: 4px; font-family: var(--display); font-size: clamp(24px, 3.8vw, 42px); font-weight: 800; line-height: 1; opacity: .07; color: var(--cyan); pointer-events: none; user-select: none; }
+.place-1 .podium-rank-wm { opacity: .11; font-size: clamp(28px, 4.4vw, 48px); color: var(--gold); }
+.p-avatar { width: var(--p-av); height: var(--p-av); border-radius: clamp(6px, 0.9vw, 10px); border: 1px solid var(--line-2); background: var(--panel-2); display: grid; place-items: center; font-weight: 800; font-size: clamp(9px, 1.05vw, 11px); color: var(--muted); text-transform: uppercase; flex: none; object-fit: cover; }
+.place-1 .p-avatar { width: var(--p-av1); height: var(--p-av1); font-size: clamp(10px, 1.2vw, 13px); box-shadow: 0 0 20px rgba(255, 200, 90, .35), 0 0 24px rgba(var(--c-rgb), .25); border-color: rgba(255, 200, 90, .5); }
+.podium-name { font-weight: 700; font-size: var(--p-name); line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); position: relative; z-index: 1; }
+.place-1 .podium-name { font-size: var(--p-name1); font-family: var(--display); text-shadow: 0 0 12px rgba(var(--c-rgb), .25); }
+.podium-score { font-family: var(--display); font-size: var(--p-score); font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--cyan); position: relative; z-index: 1; white-space: nowrap; }
+.place-1 .podium-score { font-size: var(--p-score1); background: linear-gradient(180deg, #fff 0%, var(--cyan) 55%, var(--violet)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 12px rgba(var(--c-rgb), .55)); }
+.podium-rk { font: clamp(8px, 0.95vw, 10px) var(--mono); color: var(--muted); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; position: relative; z-index: 1; }
+.place-1 .podium-rk { color: var(--gold); }
+.podium-badges { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; position: relative; z-index: 1; min-height: 0; }
+.podium-badges:empty { display: none; }
+.podium-badges .move { font-size: clamp(8px, 1vw, 10px); padding: 1px 4px; }
+.podium-slot:hover .podium-card { filter: brightness(1.08); border-color: var(--line-2); }
+.podium-slot.is-sel .podium-card { border-color: var(--cyan); box-shadow: inset 0 0 0 1px rgba(var(--c-rgb), .45), 0 0 18px rgba(var(--c-rgb), .45); }
+.podium-floor { height: 4px; margin: 4px 8px 0; border-radius: 999px; background: var(--grad); box-shadow: 0 0 20px rgba(var(--c-rgb), .45), 0 0 40px rgba(var(--m-rgb), .15); opacity: .9; }
+.podium-link-row { margin-top: 8px; text-align: center; padding-bottom: 2px; }
+#podium-see-full { font-size: clamp(10.5px, 1.15vw, 12px); line-height: 1.35; color: var(--cyan); background: none; border: 0; padding: 4px 6px; font-weight: 600; cursor: pointer; max-width: 100%; white-space: normal; }
+#podium-see-full:hover { text-decoration: underline; }
+.podium-empty { margin: 0; padding: 14px 8px; text-align: center; font-size: 13px; color: var(--muted); }
+@keyframes podium-rise { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes podium-shine { to { transform: translateX(120%); } }
+@keyframes step-glow { from { filter: brightness(1.35); } to { filter: brightness(1); } }
+body:not(.no-anim) #podium-block .podium-slot { animation: podium-rise .52s cubic-bezier(.2, .85, .2, 1) both; }
+body:not(.no-anim) #podium-block .place-2 { animation-delay: .05s; }
+body:not(.no-anim) #podium-block .place-1 { animation-delay: .1s; }
+body:not(.no-anim) #podium-block .place-3 { animation-delay: .15s; }
+body:not(.no-anim) #podium-block .place-1 .podium-step { animation: step-glow .55s ease .2s both; }
+@media (prefers-reduced-motion: reduce) {
+  #podium-block .podium-slot, #podium-block .place-1 .podium-step, #podium-block .place-1 .podium-card::after { animation: none !important; }
+  .podium-live .live-dot { animation: none !important; }
+}
+/* 2-1-3 row layout from 451px up; below: 1st full width, 2nd and 3rd side by side */
+@media (max-width: 450px) {
+  .podium-stage {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: "first first" "second third";
+    gap: clamp(6px, 2vw, 10px);
+    align-items: end;
+    min-height: 0;
+  }
+  .podium-slot { max-width: none; order: unset; }
+  .podium-slot.place-1 { grid-area: first; justify-self: center; width: min(100%, 240px); --p-scale1: 1.02; }
+  .podium-slot.place-2 { grid-area: second; }
+  .podium-slot.place-3 { grid-area: third; }
+}
 .filters-wrap { position: relative; }
 .btn-filters { width: 100%; justify-content: space-between; text-align: left; }
 .btn-filters .summary { color: var(--muted); font-size: 12.5px; font-weight: 500; }
@@ -544,17 +627,14 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
   <div id="alerts"></div>
 
   <section id="redesign-shell" class="redesign-shell">
-    <section id="since-block" class="since hud">
-      <h2 data-i18n="since.title"></h2>
-      <ul id="since-lines"></ul>
-      <p id="since-partial" hidden data-i18n="since.partial"></p>
-      <button type="button" id="since-see-all" data-i18n="since.seeAll"></button>
+    <section id="podium-block" class="hud" aria-label="">
+      <div class="podium-head">
+        <h2 data-i18n="podium.title"></h2>
+        <span class="podium-live"><span class="live-dot" aria-hidden="true"></span><span data-i18n="podium.live"></span></span>
+      </div>
+      <div id="podium-inner"></div>
+      <p class="podium-link-row"><button type="button" id="podium-see-full" data-i18n="podium.seeFull"></button></p>
     </section>
-    <div id="leader-line" class="leader-line hud">
-      <span class="lbl" data-i18n="leader.lbl"></span>
-      <button type="button" id="leader-line-name">—</button>
-      <span id="leader-line-score">—</span>
-    </div>
     <section id="wt-recs-shell" class="recs-shell hud" hidden>
       <div class="recs-shell-head">
         <h2 data-i18n="wt.recs.title"></h2>
@@ -873,9 +953,10 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
       'm.update.bw': 'BuildWatch data updated', 'm.err.bw.noprojects': 'builds.js no longer contains the “projects” list.',
       'm.err.bw.noscore': 'No readable score in builds.js (“score” field missing).',
       refresh: 'Refresh', settings: 'Settings', close: 'Close', retry: 'Retry', openSite: 'Open the site', openLog: 'Open the log',
-      'since.title': 'Since your last visit', 'since.seeAll': 'See all', 'since.partial': 'Partial history — older changes may be missing.',
-      'since.deltaPt': '{0} pt', 'since.deltaPct': '{0} %', 'since.commit': 'new commit', 'since.release': 'release {0}',
-      'filters.btn': 'Filters', 'leader.lbl': 'Leader', 'f.nvidia': 'NVIDIA', 'f.amd': 'AMD', 'detail.pick': 'Select a build in the list.',
+      'podium.title': 'Top 3 podium', 'podium.live': 'Live', 'podium.seeFull': 'See full ranking',
+      'podium.empty': 'No builds in this view yet.', 'podium.medal1': '1st', 'podium.medal2': '2nd', 'podium.medal3': '3rd',
+      'podium.rankLive': '#{0} · live',
+      'filters.btn': 'Filters', 'f.nvidia': 'NVIDIA', 'f.amd': 'AMD', 'detail.pick': 'Select a build in the list.',
       'detail.tab.scores': 'Scores', 'detail.tab.metrics': 'Metrics', 'detail.tab.pc': 'By PC', 'detail.tab.plus': 'More',
       'detail.back': '← Back',
       'nav.wt': 'Watcher', 'nav.pw': 'PortWatch VI', 'nav.bw': 'BuildWatch',
@@ -1021,9 +1102,10 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
       'm.update.bw': 'Données BuildWatch mises à jour', 'm.err.bw.noprojects': 'builds.js ne contient plus la liste « projects ».',
       'm.err.bw.noscore': 'Aucun score lisible dans builds.js (champ « score » introuvable).',
       refresh: 'Actualiser', settings: 'Paramètres', close: 'Fermer', retry: 'Réessayer', openSite: 'Ouvrir le site', openLog: 'Ouvrir le journal',
-      'since.title': 'Depuis ta dernière visite', 'since.seeAll': 'Voir tout', 'since.partial': 'Historique partiel — les changements plus anciens peuvent manquer.',
-      'since.deltaPt': '{0} pt', 'since.deltaPct': '{0} %', 'since.commit': 'nouveau commit', 'since.release': 'release {0}',
-      'filters.btn': 'Filtres', 'leader.lbl': 'Leader', 'f.nvidia': 'NVIDIA', 'f.amd': 'AMD', 'detail.pick': 'Sélectionne un build dans la liste.',
+      'podium.title': 'Podium — top 3', 'podium.live': 'En direct', 'podium.seeFull': 'Voir le classement complet',
+      'podium.empty': 'Aucun build dans cette vue pour le moment.', 'podium.medal1': '1ʳᵉ', 'podium.medal2': '2ᵉ', 'podium.medal3': '3ᵉ',
+      'podium.rankLive': '#{0} · live',
+      'filters.btn': 'Filtres', 'f.nvidia': 'NVIDIA', 'f.amd': 'AMD', 'detail.pick': 'Sélectionne un build dans la liste.',
       'detail.tab.scores': 'Scores', 'detail.tab.metrics': 'Métriques', 'detail.tab.pc': 'Par config', 'detail.tab.plus': 'Plus',
       'detail.back': '← Retour',
       'nav.wt': 'Watcher', 'nav.pw': 'PortWatch VI', 'nav.bw': 'BuildWatch',
@@ -1162,9 +1244,6 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
       $('#detail-panel').setAttribute('aria-hidden', 'false');
     }
   }
-  let shownPinged = false;
-  /** Frozen from the first payload of this webview session (before window-shown). */
-  let sinceAnchor = null;
   // PortWatch: runs on a brand or system when the site's labels say it works there.
   const runsOn = (b, name) => {
     const r = b.runsOn || {};
@@ -1365,71 +1444,73 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
 
   const fill = (el, w) => requestAnimationFrame(() => { el.style.clipPath = `inset(0 ${100 - Math.max(0, Math.min(100, w))}% 0 0)`; });
 
-  function buildScore(b, activeSrc) {
-    if (activeSrc === 'wt') return b.score;
-    if (activeSrc === 'pw') return b.lab?.score;
-    return b.score;
+  function podiumBuilds(builds, activeSrc) {
+    let pool = [...builds];
+    if (activeSrc === 'wt') {
+      const avail = pool.filter((b) => !b.unavailable);
+      if (avail.length) pool = avail;
+    }
+    pool.sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999));
+    return pool.slice(0, 3);
   }
 
-  function formatSinceLine(b, activeSrc, sinceSec) {
-    let rankDelta = 0;
-    let scoreDelta = 0;
+  function podiumScoreText(b, activeSrc) {
+    if (activeSrc === 'wt') return `${pct(b.score)}/100`;
+    if (activeSrc === 'pw') return `${pct((b.lab || {}).score ?? 0)}%`;
+    return `${pct(b.score ?? 0)}%`;
+  }
+
+  function podiumAvatar(b) {
+    const owner = (b.repo || '').split('/')[0];
+    const initials = esc((b.name || b.id || '?').slice(0, 2));
+    return owner && REPO_RE.test(b.repo || '')
+      ? `<img class="p-avatar" src="https://github.com/${encodeURIComponent(owner)}.png?size=88" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;p-avatar&quot;>${initials}</span>'">`
+      : `<span class="p-avatar">${initials}</span>`;
+  }
+
+  function podiumMoveBadge(b) {
     const m = b.move;
-    const isNew = !!(m && m.at >= sinceSec && m.prevRank == null);
-    if (m && m.at >= sinceSec) {
-      if (m.prevRank != null && b.rank != null) rankDelta = m.prevRank - b.rank;
-      const cur = buildScore(b, activeSrc);
-      if (m.prevScore != null && cur != null) scoreDelta = cur - m.prevScore;
-    }
-    if (Array.isArray(b.hist) && b.hist.length >= 2) {
-      let atThen = b.hist[0][1];
-      for (const p of b.hist) {
-        if (p[0] <= sinceSec) atThen = p[1];
-        else break;
-      }
-      const nowSc = b.hist[b.hist.length - 1][1];
-      if (!m || m.at < sinceSec) scoreDelta = nowSc - atThen;
-    }
-    const parts = [];
-    if (isNew) parts.push(t('move.new'));
-    else if (rankDelta) parts.push(`${rankDelta > 0 ? '▲' : '▼'}${Math.abs(rankDelta)}`);
-    if (Math.abs(scoreDelta) >= 0.05) {
-      const sign = scoreDelta > 0 ? '+' : '−';
-      const v = sign + pct(Math.abs(scoreDelta));
-      parts.push(activeSrc === 'wt' ? t('since.deltaPt', v) : t('since.deltaPct', v));
-    }
-    const commitSince = b.commit && ms(b.commit.date) / 1000 >= sinceSec;
-    const rel = b.release;
-    const relSince = rel && rel.date && ms(rel.date) / 1000 >= sinceSec;
-    if (commitSince) parts.push(t('since.commit'));
-    if (relSince) {
-      const title = String(rel.title || '').trim();
-      const short = title.length > 24 ? title.slice(0, 23) + '…' : title;
-      parts.push(t('since.release', short || '…'));
-    }
-    if (!parts.length) return null;
-    const mag = Math.abs(rankDelta) * 1000 + Math.abs(scoreDelta) + (isNew ? 500 : 0) + (commitSince ? 10 : 0) + (relSince ? 10 : 0);
-    return { text: parts.join(' · '), mag };
+    if (!m) return '';
+    if (m.prevRank == null) return `<span class="move new">NEW</span>`;
+    const d = m.prevRank - b.rank;
+    if (!d) return '';
+    return `<span class="move ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</span>`;
   }
 
-  function sinceNetLines(opts) {
-    const { src: activeSrc, lastAt, nowMs, builds, isFav } = opts;
-    const nowSec = nowMs / 1000;
-    const sinceSec = lastAt > 0 ? lastAt : nowSec - 86400;
-    let partial = false;
-    for (const b of builds) {
-      const h = b.hist;
-      if (Array.isArray(h) && h.length && h[0][0] > sinceSec) partial = true;
+  function renderPodiumSlot(b, place) {
+    const rk = String(place).padStart(2, '0');
+    const medal = t('podium.medal' + place);
+    const crown = place === 1 ? `<span class="podium-crown" aria-hidden="true">♛</span>` : '';
+    const star = isFav(b.id) ? `<span class="fav on" aria-hidden="true" style="pointer-events:none;font-size:11px">${STAR}</span>` : '';
+    const badges = podiumMoveBadge(b);
+    const sel = selByView[src] === b.id ? ' is-sel' : '';
+    const sc = esc(podiumScoreText(b, src));
+    const nm = esc(b.name || b.id);
+    return `<button type="button" class="podium-slot place-${place}${sel}" data-id="${esc(b.id)}"
+      aria-label="${esc(t('podium.rankLive', rk))}: ${nm}, ${sc}">
+      <div class="podium-card">
+        <span class="podium-rank-wm" aria-hidden="true">${rk}</span>
+        ${crown}
+        <span class="podium-medal" aria-hidden="true">${esc(medal)}</span>
+        ${podiumAvatar(b)}
+        <span class="podium-name">${nm}${star}</span>
+        <span class="podium-score">${sc}</span>
+        <span class="podium-rk">${esc(t('podium.rankLive', rk))}</span>
+        <div class="podium-badges">${badges}</div>
+      </div>
+      <div class="podium-step" aria-hidden="true"></div>
+    </button>`;
+  }
+
+  function renderPodiumBlock() {
+    const top = podiumBuilds(filteredBuildsForShell(), src);
+    const inner = $('#podium-inner');
+    if (!top.length) {
+      inner.innerHTML = `<p class="podium-empty">${esc(t('podium.empty'))}</p>`;
+      return;
     }
-    const rows = [];
-    for (const b of builds) {
-      if (!b?.id) continue;
-      const line = formatSinceLine(b, activeSrc, sinceSec);
-      if (!line) continue;
-      rows.push({ id: b.id, name: b.name || b.id, text: line.text, mag: line.mag, fav: isFav(b.id) });
-    }
-    rows.sort((a, b) => (Number(b.fav) - Number(a.fav)) || (b.mag - a.mag));
-    return { lines: rows.slice(0, 5).map((r) => `<b>${esc(r.name)}</b> ${esc(r.text)}`), partial };
+    const ordered = [top[1], top[0], top[2]].filter(Boolean);
+    inner.innerHTML = `<div class="podium-wrap"><div class="podium-stage" role="list">${ordered.map((b) => renderPodiumSlot(b, b.rank)).join('')}</div><div class="podium-floor" aria-hidden="true"></div></div>`;
   }
 
   function filterSummaryText(activeSrc, state) {
@@ -1547,6 +1628,7 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
   function selectBuild(id, opts = {}) {
     if (!id) return;
     selByView[src] = id;
+    renderPodiumBlock();
     renderShellList();
     if (isNarrowDetail()) {
       if (opts.openOverlay) openDetailOverlay();
@@ -1620,51 +1702,6 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
     renderDetailShell();
   }
 
-  function renderSinceBlock() {
-    const builds = filteredBuildsForShell();
-    const lastAt = sinceAnchor != null ? sinceAnchor : (data?.config?.last_window_at || 0);
-    const { lines, partial } = sinceNetLines({
-      src,
-      lastAt,
-      nowMs: Date.now(),
-      builds,
-      events: data?.events || [],
-      isFav,
-    });
-    $('#since-lines').innerHTML = lines.length ? lines.map((l) => `<li>${l}</li>`).join('') : `<li class="empty">${esc(t('log.empty'))}</li>`;
-    $('#since-partial').hidden = !partial;
-  }
-
-  function leaderBuildForShell() {
-    const builds = filteredBuildsForShell();
-    if (!builds.length) return null;
-    let pool = builds;
-    if (src === 'wt') {
-      const avail = builds.filter((b) => !b.unavailable);
-      if (avail.length) pool = avail;
-    }
-    return pool.reduce((best, b) => {
-      const r = b.rank ?? 9999;
-      if (!best) return b;
-      return r < (best.rank ?? 9999) ? b : best;
-    }, null);
-  }
-
-  function renderLeaderLine() {
-    const leader = leaderBuildForShell();
-    const nameBtn = $('#leader-line-name');
-    nameBtn.textContent = leader ? leader.name : t('noData');
-    nameBtn.title = leader?.repo || '';
-    if (leader) {
-      const sc = src === 'wt' ? `${pct(leader.score)}/100` : `${pct((leader.lab || {}).score ?? leader.score ?? 0)}%`;
-      $('#leader-line-score').textContent = sc;
-      nameBtn.onclick = () => selectBuild(leader.id, { openOverlay: true });
-    } else {
-      $('#leader-line-score').textContent = '—';
-      nameBtn.onclick = null;
-    }
-  }
-
   function toggleFiltersPanel(force) {
     filtersOpen = force != null ? !!force : !filtersOpen;
     $('#filters-panel').hidden = !filtersOpen;
@@ -1686,8 +1723,7 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
       bwOs,
     };
     $('#filters-summary').textContent = filterSummaryText(src, state);
-    renderSinceBlock();
-    renderLeaderLine();
+    renderPodiumBlock();
     renderShellList();
     $('#waiting-section').hidden = src !== 'pw' || !(data?.config?.show_waiting);
     if (src === 'pw') renderWaiting();
@@ -1759,7 +1795,7 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
       const el = $('#fatal-since');
       if (el.textContent !== sinceTxt) el.textContent = sinceTxt;
     }
-    renderSinceBlock();
+    renderPodiumBlock();
     renderReleaseAlerts(d);
     renderUnavail(d);
   }
@@ -1914,6 +1950,14 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
   /* ---------- what's new, shown once after an update ---------- */
   // Each version's news, written for the app (not copied from the English release notes).
   const WHATS_NEW = {
+    '1.7.1': {
+      en: [
+        ['Live top-3 podium', 'The top three places (2nd · 1st · 3rd, gold, silver and bronze, live badge) replace the “Since your last visit” block and the leader line. It follows the active view’s ranking and filters. Click a place to open that build. “See full ranking” scrolls to the list. Moves still show in ↑↓ badges and the full change log.'],
+      ],
+      fr: [
+        ['Podium live du top 3', 'Les trois premières places (2e · 1er · 3e, or, argent et bronze, badge live) remplacent le bloc « Depuis ta dernière visite » et la ligne leader. Le podium suit le classement et les filtres de la vue active. Clique sur une place pour ouvrir le build. « Voir tout le classement » fait défiler vers la liste. Les mouvements restent visibles dans les badges ↑↓ et le journal des changements.'],
+      ],
+    },
     '1.7.0': {
       en: [
         ['Redesigned window', '“Since your last visit” at the top, the leader on one line, compact recommendations, a race list with a detail panel and tabs, a single Filters button, a slimmer top bar, the detail as an overlay on narrow windows, and keyboard ↑ ↓ Enter Esc F. The compact display setting is gone.'],
@@ -2150,15 +2194,20 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
     if (e.key === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleFiltersPanel(); }
     if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleFiltersPanel(true); }
   });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { shownPinged = false; return; }
-    if (!shownPinged) {
-      post('window-shown');
-      shownPinged = true;
+  $('#btn-filters').addEventListener('click', () => toggleFiltersPanel());
+  $('#podium-see-full').addEventListener('click', () => $('#build-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  $('#podium-inner').addEventListener('click', (e) => {
+    const slot = e.target.closest('.podium-slot[data-id]');
+    if (slot) selectBuild(slot.dataset.id, { openOverlay: true });
+  });
+  $('#podium-inner').addEventListener('keydown', (e) => {
+    const slot = e.target.closest('.podium-slot[data-id]');
+    if (!slot) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      selectBuild(slot.dataset.id, { openOverlay: true });
     }
   });
-  $('#btn-filters').addEventListener('click', () => toggleFiltersPanel());
-  $('#since-see-all').addEventListener('click', () => (document.getElementById('log-section') || document.getElementById('log'))?.scrollIntoView({ behavior: 'smooth' }));
   $('#build-list').addEventListener('click', (e) => {
     if (e.target.closest('[data-fav]')) return;
     const row = e.target.closest('.row-build[data-id]');
@@ -2188,8 +2237,6 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
     selectBuild,
     resetSessionUiState() {
       wnShown = false;
-      sinceAnchor = null;
-      shownPinged = false;
       document.body.classList.remove('open', 'open-u', 'detail-open', 'fatal');
     },
     toastResult(ok, err) {
@@ -2198,15 +2245,8 @@ body.redesign-a #log-section .section-head h2 { font-size: 18px; }
       r.textContent = ok ? t('s.testOk') : t('s.testErr', err);
     },
     update(d) {
-      if (sinceAnchor == null) {
-        sinceAnchor = d.config?.last_window_at ?? 0;
-      }
       data = d;
       render();
-      if (!document.hidden && !shownPinged) {
-        post('window-shown');
-        shownPinged = true;
-      }
       if (document.body.classList.contains('open')) tokenTexts(d.config);
     },
   };

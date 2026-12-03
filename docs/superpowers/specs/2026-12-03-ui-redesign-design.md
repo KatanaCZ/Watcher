@@ -18,8 +18,8 @@ The owner of Watcher (French-speaking, primary user) wants the window to be **mu
 
 **Agreed priorities when the window opens:**
 
-1. **What changed since my last visit** — in the **active view only**, up to five net changes per build (rank/score), favourites first (§4.2).
-2. **Who leads** — current leader for the active view (Watcher combined ranking, PortWatch VI Lab score, or BuildWatch verified leader).
+1. **Live top 3 podium** — current ranking leaders for the active view (§4.2), podium layout 2nd | 1st | 3rd.
+2. **Who leads** — 1st place on the podium (replaces the former leader line).
 3. **Which build for my PC** — compact recommendations (tier switch + NVIDIA and AMD top three in the Watcher view; equivalent “best for you” summaries in PW/BW where applicable).
 
 Everything else (full metrics, milestones, pros/cons, method text, full change log, stats grids, waiting list, etc.) is **on demand**, not removed.
@@ -39,7 +39,7 @@ Everything else (full metrics, milestones, pros/cons, method text, full change l
 
 ### Non-goals
 
-- No new backend data sources, ranking formulas, or notification rules in Rust (except minimal **`last_window_at`** for “since last visit”).
+- No new backend data sources, ranking formulas, or notification rules in Rust.
 - **Exception (user decision):** one deliberate **UI-only** feature — Watcher-view GPU brand filter in Filtres (filters on `wt.ranked[].vendors` in the client; no payload change).
 - No change to PortWatch/BuildWatch merge or Watcher score logic in `watcher.rs`.
 - No JavaScript bundler, no splitting `ui.html` into multiple files (the binary embeds one HTML string).
@@ -48,7 +48,7 @@ Everything else (full metrics, milestones, pros/cons, method text, full change l
 ### Anti-goals (failure even if the code works)
 
 - Any information or control from today’s UI becomes unreachable.
-- The three priority questions require **more clicks or scrolling** than today (leader and recommendations must stay at most one glance away; “since last visit” is new but must not bury priorities).
+- The three priority questions require **more clicks or scrolling** than today (podium leaders and recommendations must stay at most one glance away).
 - Regressions in: Windows notifications, settings save/load, self-update flow, favourites, unavailable-repos drawer, change log content, EN/FR coverage, link allowlist (`post('open:'+url)`), fatal/offline/release banner behaviour.
 
 ---
@@ -84,25 +84,21 @@ Same responsibilities as today’s `header.nav`, visually slimmer (mockup `topba
 
 Release alert banners remain **above** the scrollable body (below top bar), not inside it.
 
-### 4.2 “Depuis ta dernière visite” / “Since your last visit” (user decision)
+### 4.2 Live top-3 podium (user decision 2026-12-03)
 
-HUD block directly under the top bar (mockup `section.since`). Content is **scoped to the active view only**:
+HUD block directly under the top bar (`#podium-block`; mockup direction **E** in `since-block-mockups.html`). Replaces the former “since last visit” block and the leader line.
 
-- **Watcher view:** changes in the Watcher ranking (builds in `wt.ranked`), plus commits/releases for those builds.
-- **PortWatch VI view:** PortWatch race changes (`ranked` / moves for PW), plus commits/releases for PW builds.
-- **BuildWatch view:** BuildWatch race changes (`bw.ranked`), plus commits/releases for BW builds.
+**Data source:** `filteredBuildsForShell()` for the active view, always ordered by **rank** (top three), even when the list is sorted by last commit. **Watcher view:** skip `unavailable` builds (same rule as the former leader line). Fewer than three builds: show only existing places; none: short empty state.
 
-**One line per build**, not one line per event. Each line is a single net change since `config.last_window_at` (see §7): combine **rank delta** and **score delta** for that build, computed from the build’s `hist` (score at/after last visit vs now) and the view’s `move` / rank data and filtered `events`. Commits and releases for builds in that view may be folded into the same line or appended as a short suffix when they are the dominant change for that build.
+**Layout:** classic podium **2nd | 1st | 3rd** with gold / silver / bronze steps; 1st emphasised (crown, gradient score, glow). **Live / En direct** pill. Link **Voir le classement complet / See full ranking** scrolls to `#build-list`.
 
-**Ordering:** favourites first, then by **magnitude of change** (largest rank or score move first). **Maximum 5 lines.** **Voir tout / See all** opens or scrolls to the full change log (`#log`, same event list as today for that view’s filter).
+**Interaction:** clicking a place runs `selectBuild` (detail overlay under 860 px like a list row). Opening animation; disabled with `body.no-anim` and `prefers-reduced-motion`. Themes: Watcher purple, PortWatch cyan, BuildWatch gradient. Target height ≤ ~200 px at 1100 px; responsive 820 px and 450 px width without horizontal scroll.
 
-**Data limits (existing backend, no new stores):** the change log keeps only the **last 80 events**; move badges expire after **24 h**. If `last_window_at` is older than the oldest available event or the oldest `hist` point usable for comparison, show a short note **« historique partiel » / “partial history”** (i18n keys `since.partial`) under the block. **No new backend data** beyond `last_window_at`.
+**Row content per place:** favourite star, avatar (as list rows), name, score in view units (WT x/100, PW/BW %), optional tiny move badge (▲/▼ from `move`).
 
-**First run / missing timestamp:** treat as **last 24 h** for the summary window only.
+### 4.3 Leader
 
-### 4.3 Leader (one line)
-
-Replace large hero blocks (`#wt-leader-*`, `#leader-*`, `#bw-leader-*`) with a single **leader-line** row: label, name, primary score, optional move badge. Clicking the name selects that build in the list and focuses the detail panel.
+The podium’s **1st place** replaces the former **leader-line** row (`#leader-line`). No separate leader strip.
 
 Logo frames (`logo-img`, `logo-img-wt`, `logo-img-bw`) move to **on demand** (detail panel “Plus” tab or settings About) — not default-visible (reduces noise; leader name remains the anchor).
 
@@ -199,12 +195,11 @@ One line data attribution (`footer`, `wt.footer`, `bw.footer`) — stays at bott
 | Warning / GitHub error alert | pw / all | Alerts strip | default when present | 4 |
 | Fatal full-screen (title, msg, hint, since, next) | all | Fatal section | default when fatal | 4 |
 | Fatal Retry / Open site / Open log | all | Fatal section | default when fatal | 4 |
-| Since last visit summary (per active view; max 5 lines; one net line per build) | all | Block under top bar | default | 1 |
+| Live top-3 podium (per active view; rank order; WT skips unavailable) | all | `#podium-block` under top bar | default | 1 |
 | Since block: partial history note | all | Since block when data truncated | default when needed | 1 |
 | Voir tout / See all → change log | all | Since block | default | 1 |
-| Leader name | wt / pw / bw | Leader one-line | default | 1 |
-| Leader score | wt / pw / bw | Leader one-line | default | 1 |
-| Leader repo / by-line | wt / pw / bw | Leader line or detail header | default | 1 |
+| Leader name / score (podium 1st) | wt / pw / bw | Podium 1st place | default | 1 |
+| Leader repo / by-line | wt / pw / bw | Detail header | default | 1 |
 | Leader meta (PW: step, testers, fps, ref) | pw | Detail Scores/Metrics | on-demand | 2 |
 | Leader meta (BW: status, vendors, fps, verified tip) | bw | Detail Scores | on-demand | 3 |
 | Leader meta (WT: confidence, PW/BW sources) | wt | Detail Scores | on-demand | 2 |
@@ -299,7 +294,8 @@ One line data attribution (`footer`, `wt.footer`, `bw.footer`) — stays at bott
 
 **Dropped / merged (justified):**
 
-- **Duplicate hero + first list row:** Leader appears once in leader-line; list row #1 is the same build — not duplicate information, different affordances (selection vs scan).
+- **Duplicate hero + first list row:** Leader appears on podium 1st; list row #1 is the same build — not duplicate information, different affordances (selection vs scan).
+- **Since-last-visit block + `last_window_at`:** Removed 2026-12-03; podium replaces that priority block (see §4.2 amendment).
 - **Large kickers (`///` blocks) on every section:** Replaced by single headings; kickers removed as pure chrome (text moved to tooltips or i18n help where substantive).
 - **Compact mode:** Obsolete when list is already dense; setting removed (§7).
 - **PW stats row as always-visible four tiles:** Partially redundant with status line and detail; moved on-demand to avoid clutter (anti-goal: do not hide unique totals — testers/reports remain in detail Metrics).
@@ -314,7 +310,7 @@ Each stage ends with: **`cargo build`**, app runs, inventory rows for that stage
 
 | Stage | Scope | Acceptance |
 |-------|--------|------------|
-| **1 — Foundation** | Slim top bar; since-last-visit block per §4.2 (+ Rust `last_window_at`); leader line; list+detail component shell; Filtres button/panel; keyboard selection skeleton; footer retained | Testable checkpoint; smoke test view switch; inventory rows stage **1** |
+| **1 — Foundation** | Slim top bar; live podium per §4.2; list+detail component shell; Filtres button/panel; keyboard selection skeleton; footer retained | Testable checkpoint; smoke test view switch; inventory rows stage **1** |
 | **2 — Watcher view** | WT list rows, detail tabs from former `wtCard` data; compact recs; WT Filtres **GPU brand** filter; method in More; unavail sep | WT leader + recs + filter + full detail; stage **2** rows |
 | **3 — PortWatch VI & BuildWatch** | PW/BW list+detail; waiting section; BW low tab + pros/cons in Par config; PW ladder/metrics | View-specific inventory rows stage **3** |
 | **4 — Secondary surfaces** | Unavail drawer polish; change log placement; settings minus compact; what’s new; update flow; alerts/fatal/release; responsive pass; complete EN/FR keys | Full inventory verified; ready for single end release |
@@ -327,7 +323,7 @@ Each stage: no regression on IPC listed in §8; manual check EN + FR.
 
 | Topic | Decision |
 |-------|----------|
-| **Since last visit** | **User decision:** rules in §4.2. **Orchestrator's call:** persist `last_window_at` when the window is **shown** (WebView created or window visible); via `settings:` / optional `window-shown` IPC. Fallback window 24 h if unset. |
+| **Live podium** | **User decision 2026-12-03:** rules in §4.2; replaces since block and leader line. No `last_window_at` / `window-shown` IPC. |
 | **Watcher GPU filter** | **User decision:** NVIDIA/AMD/all in Filtres; filter `vendors` in JS; i18n en/fr. |
 | **Default list selection** | Leader (rank 1 in current filter/sort). Remember `selectedId` per `wt`/`pw`/`bw` across refresh and view changes. |
 | **Keyboard** | ↑/↓ change selection; Enter opens/focuses detail; Esc closes filters panel, settings, unavail; `/` or `F` toggles Filtres (when not typing in input). |
@@ -345,7 +341,7 @@ Each stage: no regression on IPC listed in §8; manual check EN + FR.
 
 ### Data
 
-- Payload JSON from `payload()` remains the contract; **only additive change:** expose `last_window_at` (and possibly accept updates) in `config` public object.
+- Payload JSON from `payload()` remains the contract; legacy `last_window_at` in saved `config.json` is ignored on load (unknown field).
 - Key arrays/objects unchanged: `ranked`, `waiting`, `events`, `wt`, `bw`, `unavailable`, `releaseAlerts`, `update`, etc.
 
 ### IPC (from UI via `post(message)`)
@@ -364,11 +360,9 @@ Each stage: no regression on IPC listed in §8; manual check EN + FR.
 | `dismiss-release:{url\|all}` | Dismiss alerts |
 | `reset-history`, `reset-settings`, `quit` | Worker / exit |
 | `test-toast` | Test notification |
-| *New optional* `window-shown` | Set `last_window_at = now()` |
-
 ### i18n
 
-- Add keys e.g. `since.title`, `since.seeAll`, `since.partial`, `filters.btn`, `f.nvidia`, `f.amd`, `detail.tab.scores`, leader label, filter summary fragments — **both** `en` and `fr` in `I18N`.
+- Podium keys `podium.title`, `podium.live`, `podium.seeFull`, `podium.empty`, `podium.medal1`–`3`, `podium.rankLive`; plus `filters.btn`, `f.nvidia`, `f.amd`, `detail.tab.*`, filter summary fragments — **both** `en` and `fr` in `I18N`.
 
 ### Links
 
@@ -394,3 +388,4 @@ Fields the UI already consumes (no redesign change except config):
 |------|--------|
 | 2026-12-03 | Initial design spec for staged Variant A redesign |
 | 2026-12-03 | User decisions: per-view since block, WT GPU Filtres; orchestrator: branch stack on 21d4e95, stage checkpoints |
+| 2026-12-03 | **User decision:** live top-3 podium (mockup E) replaces since-last-visit block and leader line; remove `last_window_at`, `window-shown`, and since i18n/CSS |
