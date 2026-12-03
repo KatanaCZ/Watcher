@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watcher UI harness</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0f14; color: #b9d3dd; font: 13px system-ui, sans-serif; }
+  #bar { padding: 8px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid rgba(0,240,255,.2); }
+  iframe { width: 100%; height: calc(100vh - 72px); border: 0; background: #04070c; }
+  .hint { opacity: .75; }
+  #toggles { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  #toggles button { font: 12px system-ui; padding: 4px 8px; border-radius: 4px; border: 1px solid rgba(0,240,255,.3); background: rgba(0,240,255,.08); color: inherit; cursor: pointer; }
+  #toggles button.is-on { border-color: #00f0ff; color: #00f0ff; }
+  #toggles label { font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <strong>Watcher UI harness</strong>
+  <span class="hint" id="status">loading fixture…</span>
+</div>
+<div id="bar" style="border-top: 0">
+  <span class="hint">Surface:</span>
+  <div id="toggles">
+    <button type="button" data-surface="">default</button>
+    <button type="button" data-surface="fatal">fatal</button>
+    <button type="button" data-surface="offline">offline</button>
+    <button type="button" data-surface="notif">notif blocked</button>
+    <button type="button" data-surface="warning">warning</button>
+    <button type="button" data-surface="release">release banners</button>
+    <button type="button" data-surface="update">update btn</button>
+    <button type="button" data-surface="whatsnew">what's new</button>
+    <button type="button" data-surface="unavail">unavail drawer</button>
+    <button type="button" data-surface="settings">settings drawer</button>
+    <label><input type="checkbox" id="lang-fr"> FR</label>
+    <label><input type="checkbox" id="compact-cfg" title="config.compact true (must not affect UI)"> compact in config</label>
+  </div>
+</div>
+<script src="mock-ipc.js"></script>
+<iframe id="ui" title="Watcher UI" src="../../target/harness-ui.html"></iframe>
+<script>
+(async () => {
+  const status = document.getElementById('status');
+  const iframe = document.getElementById('ui');
+  const params = new URLSearchParams(location.search);
+  let surface = params.get('surface') || '';
+  let langFr = params.get('lang') === 'fr';
+  let compactCfg = params.get('compact') === '1';
+  const bare = params.get('bare') === '1';
+  const viewOverride = params.get('view') || '';
+  const autoSelect = params.get('select') === '1';
+  if (bare) {
+    document.querySelectorAll('#bar').forEach((el) => { el.style.display = 'none'; });
+    iframe.style.height = '100vh';
+  }
+  if (surface) document.querySelector(`[data-surface="${CSS.escape(surface)}"]`)?.classList.add('is-on');
+
+  const fixtureRes = await fetch('../../target/ui-fixture.json', { cache: 'no-store' });
+  if (!fixtureRes.ok) {
+    status.textContent = 'Missing target/ui-fixture.json — run: cargo test write_ui_fixture_json';
+    return;
+  }
+  const baseFixture = await fixtureRes.json();
+
+  function patchFixture() {
+    const fixture = structuredClone(baseFixture);
+    fixture.lang = langFr ? 'fr' : 'en';
+    fixture.config = { ...fixture.config, compact: compactCfg };
+    if (viewOverride && ['wt', 'pw', 'bw'].includes(viewOverride)) {
+      fixture.config = { ...fixture.config, view: viewOverride };
+    }
+    delete fixture.fault;
+    delete fixture.error;
+    delete fixture.warning;
+    delete fixture.githubError;
+    fixture.toastsBlocked = false;
+    fixture.releaseAlerts = [];
+    const u = fixture.update || {};
+    fixture.update = { ...u, available: false, state: '' };
+
+    const now = Date.now();
+    const sampleAlert = { name: 'Sample build', title: 'v1.2.3', url: 'https://github.com/example/repo/releases/tag/v1.2.3', date: new Date(now - 3600000).toISOString(), t: Math.floor(now / 1000) - 3600 };
+
+    switch (surface) {
+      case 'fatal':
+        fixture.fault = { msg: { code: 'err.json', args: ['community.json', 'unexpected token'] }, since: Math.floor(now / 1000) - 900 };
+        fixture.ranked = [];
+        fixture.waiting = [];
+        if (fixture.wt) fixture.wt.ranked = [];
+        break;
+      case 'offline':
+        fixture.error = { code: 'err.unreachable', args: ['portwatch-vi.xyz', 'timeout'] };
+        fixture.okAt = Math.floor(now / 1000) - 7200;
+        fixture.ranked = fixture.ranked?.length ? fixture.ranked : [{ id: 'x', name: 'Stub', repo: 'a/b', rank: 1, lab: { score: 50 }, testers: 25, hist: [[now / 1000, 50]] }];
+        break;
+      case 'notif':
+        fixture.config.notify = true;
+        fixture.toastsBlocked = 'app';
+        break;
+      case 'warning':
+        fixture.config = { ...fixture.config, view: 'pw' };
+        fixture.warning = { code: 'warn.tracker', args: [] };
+        fixture.githubError = { code: 'gh.ratelimit', args: [] };
+        break;
+      case 'release':
+        fixture.releaseAlerts = [sampleAlert, { ...sampleAlert, name: 'Other favourite', url: 'https://github.com/example/other/releases/tag/v2' }];
+        break;
+      case 'update':
+        fixture.update = { available: true, installable: true, latest: '9.9.9', current: fixture.version || '1.0.0', highlights: ['Harness preview'] };
+        break;
+      case 'whatsnew':
+        fixture.config = { ...fixture.config, last_version: '1.0.0' };
+        fixture.update = { ...(fixture.update || {}), current: '1.6.2' };
+        break;
+      case 'unavail':
+        fixture.unavailable = fixture.unavailable?.length ? fixture.unavailable : [
+          { name: 'Removed build', repo: 'org/repo', kind: 'dmca', sites: ['pw'], since: Math.floor(now / 1000) - 86400, note: 'Example' },
+          { name: 'Private mod', repo: 'org/priv', kind: 'private', sites: ['bw'], since: Math.floor(now / 1000) - 172800 },
+        ];
+        break;
+      default:
+        break;
+    }
+  return fixture;
+  }
+
+  function syncToggleUi() {
+    document.querySelectorAll('[data-surface]').forEach((b) => b.classList.toggle('is-on', b.dataset.surface === surface));
+    document.getElementById('lang-fr').checked = langFr;
+    document.getElementById('compact-cfg').checked = compactCfg;
+  }
+
+  function afterUpdate(win) {
+    if (surface === 'unavail') win.document.body.classList.add('open-u');
+    if (surface === 'settings') win.pw?.openSettings?.();
+  }
+
+  let booted = false;
+  const boot = () => {
+    const win = iframe.contentWindow;
+    if (!win?.pw?.update) { setTimeout(boot, 50); return; }
+    if (booted) return;
+    booted = true;
+    const doc = win.document;
+    const linesBefore = () => doc.querySelectorAll('#since-lines li').length;
+    win.pw?.resetSessionUiState?.();
+    const fixture = patchFixture();
+    win.pw.update(fixture);
+    afterUpdate(win);
+    if (autoSelect) {
+      const v = fixture.config?.view || 'wt';
+      const list = v === 'wt' ? (fixture.wt?.ranked || []) : (fixture.ranked || []);
+      const pick = list[1]?.id || list[0]?.id;
+      if (pick) win.pw?.selectBuild?.(pick);
+    }
+    const n1 = linesBefore();
+    const bumped = structuredClone(fixture);
+    bumped.config = { ...fixture.config, last_window_at: Math.floor(Date.now() / 1000) };
+    win.pw.update(bumped);
+    afterUpdate(win);
+    const n2 = linesBefore();
+    const anchorOk = n2 === n1 && n1 > 0;
+    status.textContent = `view ${fixture.config?.view || '?'} · lang ${fixture.lang} · surface ${surface || 'default'} · since anchor ${anchorOk ? 'ok' : 'CHECK'}`;
+    if (!anchorOk) console.warn('since anchor: line count changed after last_window_at bump', n1, n2);
+  };
+
+  const reloadUi = () => {
+    booted = false;
+    const fixture = patchFixture();
+    const win = iframe.contentWindow;
+    if (win?.pw?.update) {
+      win.pw.resetSessionUiState?.();
+      win.pw.update(fixture);
+      afterUpdate(win);
+      status.textContent = `view ${fixture.config?.view || '?'} · lang ${fixture.lang} · surface ${surface || 'default'}`;
+    } else boot();
+  };
+
+  document.getElementById('toggles').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-surface]');
+    if (!b) return;
+    surface = b.dataset.surface;
+    syncToggleUi();
+    reloadUi();
+  });
+  document.getElementById('lang-fr').addEventListener('change', (e) => { langFr = e.target.checked; syncToggleUi(); reloadUi(); });
+  document.getElementById('compact-cfg').addEventListener('change', (e) => { compactCfg = e.target.checked; syncToggleUi(); reloadUi(); });
+
+  syncToggleUi();
+  iframe.addEventListener('load', boot);
+})();
+</script>
+</body>
+</html>

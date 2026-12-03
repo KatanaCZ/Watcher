@@ -35,10 +35,9 @@ enum UserEvent {
     Menu(MenuEvent),
 }
 
-/// Opens a link in the default browser. Only github.com and the two tracked sites.
+/// Opens a link in the default browser when the URL passes the shared allowlist.
 fn open_url(url: &str) {
-    let allowed = ["https://github.com/", "https://portwatch-vi.xyz/", "https://buildwatch.online/"];
-    if allowed.iter().any(|p| url.starts_with(p)) && !url.chars().any(|c| c.is_control() || c == '"' || c == ' ') {
+    if watcher::link_allowed(url) {
         let _ = Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
     }
 }
@@ -359,8 +358,8 @@ fn main() {
                         }
                     }
                     "reset-settings" => {
-                        let favorites = config.lock().unwrap().favorites.clone();
-                        apply(Config { favorites, ..Config::default() });
+                        let current = config.lock().unwrap().clone();
+                        apply(watcher::config_after_reset_settings(&current));
                     }
                     "test-toast" => {
                         // Off the UI thread; the result comes back to the settings panel.
@@ -386,6 +385,11 @@ fn main() {
                             c.view = arg.to_string();
                             apply(c.sanitized());
                         }
+                    }
+                    "window-shown" => {
+                        let mut c = config.lock().unwrap().clone();
+                        watcher::set_last_window_shown(&mut c, watcher::now());
+                        apply(c);
                     }
                     "open-notif-settings" => { let _ = Command::new("explorer").arg("ms-settings:notifications").spawn(); }
                     "quit" => *control_flow = ControlFlow::Exit,

@@ -29,11 +29,10 @@ body {
 }
 body.no-glow { --glow-c: 0 0 0 transparent; --glow-m: 0 0 0 transparent; --text-glow: none; }
 body.no-anim *, body.no-anim *::before, body.no-anim *::after { animation: none !important; transition: none !important; }
-body.compact { --pad: 14px; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; min-height: 100%; }
+html, body { margin: 0; min-height: 100%; overflow-x: clip; }
 body {
   background:
     radial-gradient(900px 520px at -8% -10%, rgba(var(--v-rgb), .22), transparent 60%),
@@ -99,7 +98,6 @@ details.pc[open] summary::before { content: "▾ "; }
 .pc-cols ul { margin: 0; padding-left: 18px; color: var(--ink-2); }
 .pc-cols li { margin: 3px 0; }
 .pc-pros h4 { color: var(--green); } .pc-cons h4 { color: #ff9aae; }
-body.compact .desc, body.compact details.pc, body.compact .metrics { display: none; }
 @media (max-width: 860px) { .metrics { grid-template-columns: repeat(2, 1fr); } .pc-cols { grid-template-columns: 1fr; } .src-switch { margin-left: 10px; } }
 .status { font-size: 12.5px; color: var(--muted); text-align: right; line-height: 1.35; font-family: var(--mono); }
 .status b { color: var(--cyan); font-weight: 600; }
@@ -119,26 +117,10 @@ body.compact .desc, body.compact details.pc, body.compact .metrics { display: no
 .icon-btn { border: 1px solid var(--line-2); background: rgba(var(--c-rgb), .06); width: 38px; height: 38px; display: grid; place-items: center; border-radius: 6px; }
 .icon-btn:hover { border-color: var(--cyan); box-shadow: var(--glow-c); color: var(--cyan); }
 
-/* hero */
-.hero { display: grid; grid-template-columns: 300px 1fr; gap: 26px; padding: 34px 0 6px; align-items: stretch; }
-.logo-frame { padding: 10px; display: grid; place-items: center; }
-.logo-frame img { width: 100%; display: block; aspect-ratio: 1; object-fit: cover; }
-.leader { padding: 26px 30px; display: flex; flex-direction: column; }
 .kicker { font-family: var(--display); font-size: 12px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: var(--cyan); margin: 0 0 8px; text-shadow: var(--text-glow); }
-.leader h1 { font-family: var(--display); font-size: 34px; font-weight: 700; margin: 0; line-height: 1.1; letter-spacing: .01em; }
-.leader .by { color: var(--muted); font-size: 13px; font-family: var(--mono); margin-top: 4px; }
-.hero-row { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; margin-top: 10px; }
 .big { font-family: var(--display); font-weight: 700; font-size: 92px; line-height: .95; letter-spacing: -.02em; background: var(--grad-v); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(var(--c-rgb), .35)); }
 body.no-glow .big { filter: none; }
 .big small { font-size: .4em; }
-.hero-meta { color: var(--muted); font-size: 13px; padding-bottom: 12px; }
-.hero-meta b { color: var(--ink); }
-.leader .bar { margin-top: auto; padding-top: 18px; }
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
-.stat { padding: 14px 16px; background: var(--panel-2); border: 1px solid var(--line); border-left: 2px solid var(--cyan); }
-.stat:nth-child(2n) { border-left-color: var(--magenta); }
-.stat span { display: block; font-size: 10.5px; color: var(--muted); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
-.stat b { font-family: var(--display); font-size: 19px; font-weight: 700; letter-spacing: .01em; }
 /* blocking error screen: hides everything else */
 body.fatal main > :not(#fatal) { display: none !important; }
 .fatal-box { margin: 60px auto 0; max-width: 640px; padding: 36px 40px; text-align: center; border-color: rgba(255, 77, 109, .45); }
@@ -164,19 +146,7 @@ body.fatal main > :not(#fatal) { display: none !important; }
 .chip:hover { color: var(--ink); }
 .chip.is-on { background: rgba(var(--c-rgb), .14); color: var(--cyan); box-shadow: inset 0 0 0 1px rgba(var(--c-rgb), .4); }
 
-/* race */
-.race { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.effort { display: grid; grid-template-columns: 56px 1fr; gap: 14px; padding: var(--pad) 24px calc(var(--pad) - 4px) 14px; transition: border-color .3s; }
-.effort:hover { border-color: var(--line-2); }
-.effort.is-top { border-color: rgba(var(--c-rgb), .32); background: linear-gradient(100deg, rgba(var(--c-rgb), .07), transparent 40%), var(--panel); }
-.effort.is-fav::before, .effort.is-fav::after { border-color: var(--magenta); }
-.effort.flash { animation: flash 2.6s ease-out; }
 @keyframes flash { from { background: rgba(var(--m-rgb), .18); } }
-.e-main { min-width: 0; }
-.e-rank { font-family: var(--display); font-weight: 700; font-size: 36px; line-height: 1; color: var(--faint); text-align: center; padding-top: 2px; }
-.effort.is-top .e-rank { color: var(--cyan); text-shadow: var(--text-glow); }
-.effort.is-top:first-child .e-rank { color: var(--magenta); text-shadow: var(--glow-m); }
-.e-top { display: flex; gap: 14px; align-items: center; }
 .e-avatar { width: 44px; height: 44px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); flex: none; object-fit: cover; display: grid; place-items: center; font-weight: 800; color: var(--muted); font-size: 14px; text-transform: uppercase; }
 .e-title { flex: 1; min-width: 0; }
 .e-title h3 { margin: 0; font-family: var(--display); font-size: 19px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; letter-spacing: .01em; }
@@ -187,7 +157,6 @@ body.fatal main > :not(#fatal) { display: none !important; }
 .fav.on { color: var(--magenta); filter: drop-shadow(0 0 6px rgba(var(--m-rgb), .7)); }
 .e-score { text-align: right; flex: none; }
 .e-score b { display: block; font-family: var(--display); font-size: 36px; font-weight: 700; line-height: 1; color: var(--ink); }
-.effort.is-top .e-score b { color: var(--cyan); text-shadow: var(--text-glow); }
 .e-score b span { font-size: .5em; margin-left: 1px; color: var(--muted); text-shadow: none; }
 .e-score small { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .12em; text-transform: uppercase; }
 .move { font-family: var(--mono); font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
@@ -209,7 +178,6 @@ body.fatal main > :not(#fatal) { display: none !important; }
 .ladder .is-reached::before { background: var(--cyan); opacity: 1; box-shadow: 0 0 8px var(--cyan); }
 .ladder .is-partial { color: var(--ink-2); }
 .ladder .is-partial::before { background: linear-gradient(90deg, var(--cyan) 50%, var(--faint) 50%); opacity: 1; }
-body.compact .ladder, body.compact .tags .tag.opt { display: none; }
 
 /* last commit */
 .commit { display: flex; align-items: center; gap: 9px; margin-top: 12px; padding-top: 11px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--muted); min-width: 0; }
@@ -257,6 +225,8 @@ legend { font-family: var(--display); font-size: 12px; font-weight: 700; letter-
 .row { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid rgba(var(--c-rgb), .07); }
 .row > div { flex: 1; min-width: 0; }
 .row label, .row .lbl { font-weight: 600; font-size: 13.5px; display: block; }
+.about-row { align-items: flex-start; gap: 16px; }
+.about-logo { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); flex: none; }
 .row small { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; margin-top: 2px; }
 .row.sub-row { padding-left: 16px; }
 .row.disabled { opacity: .45; pointer-events: none; }
@@ -279,21 +249,14 @@ select option { background: #0a1220; }
 .toast-res.err { color: #ffb3c1; }
 .path { font-family: var(--mono); font-size: 11.5px; color: var(--faint); word-break: break-all; }
 
-@media (max-width: 860px) {
-  .hero { grid-template-columns: 1fr; }
-  .logo-frame { max-width: 260px; }
-  .stats { grid-template-columns: repeat(2, 1fr); }
-  .status { display: none; }
-}
-
 /* ===== Watcher view ===== */
-.spark { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin-top: 6px; }
-.e-score .spark { min-width: 136px; }
-.spark svg { display: block; overflow: visible; flex: none; }
-.spark em { flex: none; white-space: nowrap; }
-.spark path { fill: none; stroke: var(--cyan); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(var(--c-rgb), .6)); }
-.spark em { font: 700 11px var(--mono); font-style: normal; color: var(--muted); }
-.spark.up em { color: var(--green); } .spark.down em { color: var(--red); }
+.spark-wrap { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; vertical-align: middle; }
+.spark-box { position: relative; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px 10px; background: rgba(var(--c-rgb), .06); line-height: 0; }
+.spark-box svg { display: block; overflow: visible; }
+.spark-base { position: absolute; left: 8px; right: 8px; bottom: 7px; height: 1px; background: rgba(var(--c-rgb), .25); pointer-events: none; }
+.spark-box path { fill: none; stroke: var(--cyan); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(var(--c-rgb), .6)); }
+.spark-delta { font: 700 11px var(--mono); color: var(--muted); white-space: nowrap; }
+.spark-delta.up { color: var(--green); } .spark-delta.down { color: var(--red); }
 .tag.tag-pw { border-color: rgba(0, 240, 255, .45); background: rgba(0, 240, 255, .08); color: #7ff6ff; }
 .tag.tag-bw { border-color: rgba(236, 72, 153, .5); background: rgba(236, 72, 153, .1); color: #f9a8d4; }
 .tag.tag-conf-hi { border-color: rgba(43, 255, 176, .4); color: var(--green); }
@@ -326,8 +289,8 @@ select option { background: #0a1220; }
 .method summary { cursor: pointer; color: var(--cyan); font-weight: 700; }
 .method code { font: 12.5px var(--mono); color: var(--cyan); background: rgba(var(--c-rgb), .08); padding: 2px 6px; border-radius: 3px; }
 .method ul { margin: 8px 0 0; padding-left: 18px; } .method li { margin: 4px 0; }
-body.compact .meas, body.compact .tiers { display: none; }
-@media (max-width: 860px) { .recs { grid-template-columns: 1fr; } .meas { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 700px) { .recs-shell .recs { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .meas { grid-template-columns: repeat(3, 1fr); } }
 
 /* "What's new" window, shown once after an update */
 .wn-scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(2, 4, 8, .7); backdrop-filter: blur(4px); }
@@ -365,12 +328,27 @@ body.compact .meas, body.compact .tiers { display: none; }
 /* The top bar stays on one line, whatever the language. */
 .nav .btn, .src-switch button, .status { white-space: nowrap; }
 @media (max-width: 1200px) { #refresh span { display: none; } #refresh { padding: 9px 11px; } .status { font-size: 11.5px; } }
-@media (max-width: 1000px) { .nav .status { display: none; } }
+@media (max-width: 1000px) { .nav .status .status-extra { display: none; } }
+.src-switch .lbl-short { display: none; }
+@media (max-width: 920px) {
+  .wrap { padding-left: 14px; padding-right: 14px; max-width: 100%; }
+  .nav-inner { gap: 6px; min-width: 0; }
+  .wordmark { font-size: 21px; letter-spacing: .1em; padding-bottom: 4px; flex: none; }
+  .src-switch { margin-left: 6px; flex: none; gap: 2px; padding: 3px; }
+  .src-switch .lbl-full { display: none; }
+  .src-switch .lbl-short { display: inline; }
+  .src-switch button { padding: 5px 8px; font-size: 11.5px; letter-spacing: .02em; }
+  .status { font-size: 11px; flex: 1 1 72px; min-width: 0; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
+  .nav .btn { padding: 7px 10px; font-size: 12.5px; flex: none; }
+  .nav .btn.upd span { font-size: 11px; }
+  .icon-btn { width: 34px; height: 34px; flex: none; }
+  .icon-btn svg { width: 15px; height: 15px; }
+}
 @media (max-width: 800px) {
-  .wordmark { font-size: 24px; letter-spacing: .14em; }
-  .src-switch { margin-left: 10px; }
-  .src-switch button { padding: 6px 9px; font-size: 12.5px; }
-  .nav-inner { gap: 8px; }
+  .wordmark { font-size: 19px; letter-spacing: .08em; }
+  .src-switch button { padding: 5px 7px; font-size: 11px; }
+  .nav-inner { gap: 5px; }
+  .status { max-width: 30vw; font-size: 10.5px; }
 }
 .btn.upd:hover { border-color: var(--green); box-shadow: 0 0 16px rgba(43, 255, 176, .45); }
 .btn.upd[disabled] { opacity: .7; }
@@ -408,8 +386,6 @@ body.compact .meas, body.compact .tiers { display: none; }
 .gh-badge svg { width: 14px; height: 14px; fill: currentColor; }
 .gh-badge:hover { color: var(--ink); border-color: var(--cyan); background: rgba(var(--c-rgb), .14); box-shadow: var(--glow-c); }
 .commit .src + .gh-badge { margin-left: 12px; }
-.effort.is-unavail { opacity: .5; }
-.effort.is-unavail .e-rank { color: var(--faint) !important; text-shadow: none !important; background: none !important; -webkit-text-fill-color: currentColor; }
 .unavail-sep { list-style: none; margin: 10px 0 2px; color: var(--muted); font-size: 12.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 
 /* runs-on labels, filters, taken-down repositories */
@@ -418,7 +394,6 @@ body.compact .meas, body.compact .tiers { display: none; }
 .tag.tag-blocked { border-color: rgba(255, 77, 109, .6); background: rgba(255, 77, 109, .14); color: #ff9aae; font-weight: 700; }
 .commit.blocked { color: #ff9aae; }
 .commit.blocked .dot { background: var(--red); box-shadow: 0 0 8px rgba(255, 77, 109, .7); }
-.filters { display: flex; gap: 10px; flex-wrap: wrap; margin: -4px 0 16px; }
 
 /* ===== Watcher theme: neon cyberpunk purple, applied while the Watcher view is shown ===== */
 body.theme-wt {
@@ -446,16 +421,100 @@ body.theme-bw {
 }
 body.theme-bw .drawer { background: linear-gradient(180deg, rgba(24, 12, 34, .98), rgba(10, 5, 16, .98)); }
 body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
+
+/* ===== Variant A redesign shell (stage 1) ===== */
+body.redesign-a #log-section .kicker { display: none; }
+body.redesign-a #log-section { margin-top: 28px; }
+body.redesign-a #log-section .section-head h2 { font-size: 18px; }
+.row-build.is-unavail { opacity: .55; }
+.row-build.is-unavail .rk { color: var(--faint); }
+.row-build.flash { animation: flash 2.6s ease-out; }
+.row-build .row-main { min-width: 0; }
+.row-build .row-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; align-items: center; }
+.row-build .row-tags .tag, .row-build .row-tags .move { font-size: 10.5px; }
+.detail-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.detail-head .e-title { flex: 1; min-width: 0; }
+.detail-head h3 { margin: 0; font-family: var(--display); font-size: 18px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.detail-method { margin-top: 14px; font-size: 13px; color: var(--ink-2); }
+.detail-method h4 { margin: 0 0 6px; color: var(--cyan); font-size: 13px; }
+.detail-method ul { margin: 6px 0 0; padding-left: 18px; }
+.redesign-shell { padding: 12px 0 8px; display: flex; flex-direction: column; gap: 12px; }
+.since { padding: 14px 18px; }
+.since h2 { font-family: var(--display); font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); margin: 0 0 10px; }
+.since ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.since li { font-size: 13.5px; color: var(--ink-2); }
+.since li b { color: var(--ink); font-weight: 600; }
+#since-partial { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+#since-see-all { margin-top: 10px; font-size: 12.5px; color: var(--cyan); background: none; border: 0; padding: 0; font-weight: 600; cursor: pointer; }
+.leader-line { padding: 12px 18px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.leader-line .lbl { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+#leader-line-name { font-family: var(--display); font-size: 20px; font-weight: 700; margin: 0; cursor: pointer; border: 0; background: none; color: var(--ink); padding: 0; }
+#leader-line-score { font-family: var(--display); font-size: 22px; font-weight: 700; color: var(--cyan); margin-left: auto; }
+.filters-wrap { position: relative; }
+.btn-filters { width: 100%; justify-content: space-between; text-align: left; }
+.btn-filters .summary { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.filters-panel { margin-top: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.filters-panel[hidden] { display: none !important; }
+.filters-panel .fp-view { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.filters-panel .fp-view[hidden] { display: none !important; }
+.split-a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 16px; align-items: start; }
+.list-a { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow: auto; }
+.row-build { display: grid; grid-template-columns: 42px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 6px; cursor: pointer; }
+.row-build:hover { border-color: var(--line-2); }
+.row-build.is-sel { border-color: var(--cyan); box-shadow: inset 0 0 0 1px rgba(var(--c-rgb), .35); }
+.row-build .rk { font-family: var(--display); font-weight: 700; color: var(--muted); }
+.row-build.is-top .rk { color: var(--cyan); }
+.row-build .nm { font-weight: 600; font-size: 14px; }
+.row-build .repo { font-size: 11.5px; color: var(--muted); font-family: var(--mono); }
+.row-build .sc { font-family: var(--display); font-weight: 700; color: var(--cyan); }
+.detail-panel { padding: 16px 18px; min-height: 200px; }
+.detail-panel .empty-hint { color: var(--muted); font-size: 13.5px; }
+.detail-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.detail-tabs button { border: 1px solid var(--line); background: transparent; color: var(--muted); padding: 6px 12px; border-radius: 5px; font-size: 12px; font-weight: 600; }
+.detail-tabs button.is-on { color: var(--cyan); border-color: var(--cyan); background: rgba(var(--c-rgb), .1); }
+.detail-section { font-size: 13.5px; color: var(--ink-2); }
+.recs-shell { padding: 14px 18px; }
+.recs-shell-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.recs-shell-head h2 { font-family: var(--display); font-size: 16px; font-weight: 700; margin: 0; flex: 1; min-width: 160px; }
+.recs-shell .rec-profile { margin: 0 0 10px; }
+.recs-shell .recs { margin: 0; }
+.waiting-shell { margin-top: 4px; }
+.waiting-shell .waiting-title { font-family: var(--display); font-size: 15px; font-weight: 700; margin: 0 0 10px; }
+.detail-wrap { position: relative; min-height: 200px; }
+.detail-scrim { display: none; }
+.detail-back { margin: 0 0 12px; padding: 7px 12px; font-size: 12.5px; font-weight: 600; display: none; align-items: center; gap: 6px; }
+@media (min-width: 861px) {
+  .detail-panel { position: sticky; top: 68px; max-height: calc(100vh - 76px); overflow-y: auto; }
+  .detail-back, .detail-scrim { display: none !important; }
+  .detail-wrap { position: relative; }
+}
+@media (max-width: 860px) {
+  .split-a { grid-template-columns: 1fr; }
+  .list-a { max-height: none; }
+  .detail-wrap { position: fixed; inset: 0; z-index: 35; pointer-events: none; }
+  .detail-scrim { display: none; position: fixed; inset: 0; background: rgba(2, 4, 8, .58); backdrop-filter: blur(2px); z-index: 0; pointer-events: auto; }
+  body.detail-open .detail-scrim { display: block; }
+  .detail-panel {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 1;
+    width: min(420px, 92vw); max-height: none; min-height: 0;
+    transform: translateX(105%); transition: transform .28s cubic-bezier(.2, .85, .2, 1);
+    overflow-y: auto; pointer-events: auto; box-shadow: -16px 0 48px rgba(0, 0, 0, .55);
+  }
+  body.detail-open .detail-panel { transform: none; }
+  body.detail-open .detail-wrap { pointer-events: auto; }
+  .detail-back { display: inline-flex; }
+  body.detail-open .detail-back { display: inline-flex; }
+}
 </style>
 </head>
-<body>
+<body class="redesign-a">
 <header class="nav">
   <div class="wrap nav-inner">
     <div class="wordmark" aria-label="Watcher">WATCHER</div>
     <div class="src-switch" id="src-switch" role="tablist">
-      <button type="button" data-src="wt" role="tab">Watcher</button>
-      <button type="button" data-src="pw" role="tab">PortWatch VI</button>
-      <button type="button" data-src="bw" role="tab">BuildWatch</button>
+      <button type="button" data-src="wt" role="tab"><span class="lbl-full" data-i18n="nav.wt"></span><span class="lbl-short" data-i18n="nav.wtShort"></span></button>
+      <button type="button" data-src="pw" role="tab"><span class="lbl-full" data-i18n="nav.pw"></span><span class="lbl-short" data-i18n="nav.pwShort"></span></button>
+      <button type="button" data-src="bw" role="tab"><span class="lbl-full" data-i18n="nav.bw"></span><span class="lbl-short" data-i18n="nav.bwShort"></span></button>
     </div>
     <span class="spacer"></span>
     <div class="status" id="status"></div>
@@ -483,185 +542,122 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   </section>
   <div id="rel-alerts"></div>
   <div id="alerts"></div>
-  <div id="view-wt" hidden>
-  <section class="hero">
-    <div class="hud logo-frame"><img id="logo-img-wt" alt="Watcher"></div>
-    <div class="hud leader">
-      <p class="kicker"><span data-i18n="wt.leader"></span> <span class="slashes">///</span></p>
-      <h1 id="wt-leader-name">—</h1>
-      <div class="by" id="wt-leader-by"></div>
-      <div class="hero-row">
-        <div class="big" id="wt-leader-score">—</div>
-        <div class="hero-meta" id="wt-hero-meta"></div>
-      </div>
-      <div class="bar"><div class="bar-track lg"><div class="bar-fill" id="wt-hero-fill"></div></div></div>
-    </div>
-  </section>
 
-  <section class="section">
-    <div class="section-head">
-      <div>
-        <p class="kicker"><span data-i18n="wt.recs.kicker"></span> <span class="slashes">///</span></p>
+  <section id="redesign-shell" class="redesign-shell">
+    <section id="since-block" class="since hud">
+      <h2 data-i18n="since.title"></h2>
+      <ul id="since-lines"></ul>
+      <p id="since-partial" hidden data-i18n="since.partial"></p>
+      <button type="button" id="since-see-all" data-i18n="since.seeAll"></button>
+    </section>
+    <div id="leader-line" class="leader-line hud">
+      <span class="lbl" data-i18n="leader.lbl"></span>
+      <button type="button" id="leader-line-name">—</button>
+      <span id="leader-line-score">—</span>
+    </div>
+    <section id="wt-recs-shell" class="recs-shell hud" hidden>
+      <div class="recs-shell-head">
         <h2 data-i18n="wt.recs.title"></h2>
-        <p class="sub" data-i18n="wt.recs.sub"></p>
+        <div class="chips" id="wt-tier">
+          <button class="chip" data-tier="low" type="button" data-i18n="wt.tier.low"></button>
+          <button class="chip is-on" data-tier="mid" type="button" data-i18n="wt.tier.mid"></button>
+          <button class="chip" data-tier="high" type="button" data-i18n="wt.tier.high"></button>
+        </div>
       </div>
-      <span class="spacer"></span>
-      <div class="chips" id="wt-tier">
-        <button class="chip" data-tier="low" type="button" data-i18n="wt.tier.low"></button>
-        <button class="chip is-on" data-tier="mid" type="button" data-i18n="wt.tier.mid"></button>
-        <button class="chip" data-tier="high" type="button" data-i18n="wt.tier.high"></button>
+      <p class="rec-profile" id="wt-profile"></p>
+      <div class="recs" id="wt-recs"></div>
+    </section>
+    <div class="filters-wrap">
+      <button type="button" class="btn btn-filters" id="btn-filters">
+        <span data-i18n="filters.btn"></span>
+        <span class="summary" id="filters-summary"></span>
+      </button>
+      <div id="filters-panel" class="filters-panel hud" hidden>
+        <div class="fp-view" id="fp-wt" hidden>
+          <div class="chips" id="wt-view">
+            <button class="chip is-on" data-view="all" type="button" data-i18n="view.all"></button>
+            <button class="chip" data-view="fav" type="button" data-i18n="view.fav"></button>
+          </div>
+          <div class="chips" id="wt-sort">
+            <button class="chip is-on" data-sort="rank" type="button" data-i18n="sort.rank"></button>
+            <button class="chip" data-sort="commit" type="button" data-i18n="sort.commit"></button>
+          </div>
+          <div class="chips" id="wt-gpu-filter">
+            <button class="chip is-on" data-gpu="" type="button" data-i18n="f.anyGpu"></button>
+            <button class="chip" data-gpu="nvidia" type="button" data-i18n="f.nvidia"></button>
+            <button class="chip" data-gpu="amd" type="button" data-i18n="f.amd"></button>
+          </div>
+        </div>
+        <div class="fp-view" id="fp-pw" hidden>
+          <div class="chips" id="view">
+            <button class="chip is-on" data-view="all" type="button" data-i18n="view.all"></button>
+            <button class="chip" data-view="fav" type="button" data-i18n="view.fav"></button>
+          </div>
+          <div class="chips" id="sort">
+            <button class="chip is-on" data-sort="rank" type="button" data-i18n="sort.rank"></button>
+            <button class="chip" data-sort="commit" type="button" data-i18n="sort.commit"></button>
+          </div>
+          <div class="chips" id="pw-gpu">
+            <button class="chip is-on" data-gpu="" type="button" data-i18n="f.anyGpu"></button>
+            <button class="chip" data-gpu="AMD" type="button" data-i18n="f.amd"></button>
+            <button class="chip" data-gpu="NVIDIA" type="button" data-i18n="f.nvidia"></button>
+          </div>
+          <div class="chips" id="pw-os">
+            <button class="chip is-on" data-os="" type="button" data-i18n="f.anyOs"></button>
+            <button class="chip" data-os="Windows" type="button" data-i18n="f.windows"></button>
+            <button class="chip" data-os="Linux" type="button" data-i18n="f.linux"></button>
+          </div>
+        </div>
+        <div class="fp-view" id="fp-bw" hidden>
+          <div class="chips" id="bw-tab">
+            <button class="chip is-on" data-tab="all" type="button" data-i18n="bw.tab.all"></button>
+            <button class="chip" data-tab="low" type="button" data-i18n="bw.tab.low"></button>
+          </div>
+          <div class="chips" id="bw-view">
+            <button class="chip is-on" data-view="all" type="button" data-i18n="view.all"></button>
+            <button class="chip" data-view="fav" type="button" data-i18n="view.fav"></button>
+          </div>
+          <div class="chips" id="bw-sort">
+            <button class="chip is-on" data-sort="rank" type="button" data-i18n="sort.rank"></button>
+            <button class="chip" data-sort="commit" type="button" data-i18n="sort.commit"></button>
+          </div>
+          <div class="chips" id="bw-gpu">
+            <button class="chip is-on" data-gpu="" type="button" data-i18n="f.anyGpu"></button>
+            <button class="chip" data-gpu="amd" type="button" data-i18n="f.amd"></button>
+            <button class="chip" data-gpu="nvidia" type="button" data-i18n="f.nvidia"></button>
+          </div>
+          <div class="chips" id="bw-os">
+            <button class="chip is-on" data-os="" type="button" data-i18n="f.anyOs"></button>
+            <button class="chip" data-os="windows" type="button" data-i18n="f.windows"></button>
+            <button class="chip" data-os="linux" type="button" data-i18n="f.linux"></button>
+          </div>
+        </div>
       </div>
     </div>
-    <p class="rec-profile" id="wt-profile"></p>
-    <div class="recs" id="wt-recs"></div>
+    <div id="redesign-split" class="split-a">
+      <ol id="build-list" class="list-a"></ol>
+      <div id="detail-wrap" class="detail-wrap">
+        <div id="detail-scrim" class="detail-scrim" tabindex="-1" aria-hidden="true"></div>
+        <aside id="detail-panel" class="detail-panel hud" aria-hidden="true">
+          <button type="button" class="btn detail-back" id="detail-back" data-i18n="detail.back"></button>
+          <div id="detail-panel-inner">
+            <p class="empty-hint" data-i18n="detail.pick"></p>
+          </div>
+        </aside>
+      </div>
+    </div>
+    <section class="section waiting-shell hud" id="waiting-section" hidden>
+      <h2 class="waiting-title" data-i18n="waiting.title"></h2>
+      <ul class="mini" id="waiting"></ul>
+    </section>
   </section>
 
-  <section class="section">
-    <div class="section-head">
-      <div>
-        <p class="kicker"><span data-i18n="race.kicker"></span> <span class="slashes">///</span></p>
-        <h2 data-i18n="wt.race.title"></h2>
-        <p class="sub" data-i18n="wt.race.sub"></p>
-      </div>
-      <span class="spacer"></span>
-      <div class="chips" id="wt-view">
-        <button class="chip is-on" data-view="all" type="button" data-i18n="view.all"></button>
-        <button class="chip" data-view="fav" type="button" data-i18n="view.fav"></button>
-      </div>
-      <div class="chips" id="wt-sort">
-        <button class="chip is-on" data-sort="rank" type="button" data-i18n="sort.rank"></button>
-        <button class="chip" data-sort="commit" type="button" data-i18n="sort.commit"></button>
-      </div>
-    </div>
-    <ol class="race" id="wt-race"></ol>
-    <details class="hud method" id="wt-method">
-      <summary data-i18n="wt.method.title"></summary>
-      <p data-i18n="wt.method.intro"></p>
-      <p><code>Watcher = 30·P + 70·P·(0.35·F + 0.30·S + 0.25·G + 0.10·H)</code></p>
-      <ul>
-        <li data-i18n="wt.method.p"></li>
-        <li data-i18n="wt.method.f"></li>
-        <li data-i18n="wt.method.s"></li>
-        <li data-i18n="wt.method.g"></li>
-        <li data-i18n="wt.method.h"></li>
-        <li data-i18n="wt.method.weights"></li>
-        <li data-i18n="wt.method.tiers"></li>
-      </ul>
-    </details>
-  </section>
-  </div>
+  <img id="logo-img" src="data:image/jpeg;base64,__LOGO__" alt="" hidden>
+  <div id="view-wt" hidden></div>
+  <div id="view-pw" hidden></div>
+  <div id="view-bw" hidden></div>
 
-  <div id="view-pw">
-  <section class="hero">
-    <div class="hud logo-frame"><img id="logo-img" src="data:image/jpeg;base64,__LOGO__" alt="Watcher"></div>
-    <div class="hud leader">
-      <p class="kicker"><span data-i18n="leader"></span> <span class="slashes">///</span></p>
-      <h1 id="leader-name">—</h1>
-      <div class="by" id="leader-by"></div>
-      <div class="hero-row">
-        <div class="big" id="leader-score">—</div>
-        <div class="hero-meta" id="hero-meta"></div>
-      </div>
-      <div class="bar"><div class="bar-track lg"><div class="bar-fill" id="hero-fill"></div><div class="bar-ticks" id="hero-ticks"></div></div></div>
-    </div>
-  </section>
-  <div class="stats" id="stats"></div>
-
-  <section class="section">
-    <div class="section-head">
-      <div>
-        <p class="kicker"><span data-i18n="race.kicker"></span> <span class="slashes">///</span></p>
-        <h2 data-i18n="race.title"></h2>
-        <p class="sub" data-i18n="race.sub"></p>
-      </div>
-      <span class="spacer"></span>
-      <div class="chips" id="view">
-        <button class="chip is-on" data-view="all" type="button" data-i18n="view.all"></button>
-        <button class="chip" data-view="fav" type="button" data-i18n="view.fav"></button>
-      </div>
-      <div class="chips" id="sort">
-        <button class="chip is-on" data-sort="rank" type="button" data-i18n="sort.rank"></button>
-        <button class="chip" data-sort="commit" type="button" data-i18n="sort.commit"></button>
-      </div>
-    </div>
-    <div class="filters">
-      <div class="chips" id="pw-gpu">
-        <button class="chip is-on" data-gpu="" type="button" data-i18n="f.anyGpu"></button>
-        <button class="chip" data-gpu="AMD" type="button">AMD</button>
-        <button class="chip" data-gpu="NVIDIA" type="button">NVIDIA</button>
-      </div>
-      <div class="chips" id="pw-os">
-        <button class="chip is-on" data-os="" type="button" data-i18n="f.anyOs"></button>
-        <button class="chip" data-os="Windows" type="button">Windows</button>
-        <button class="chip" data-os="Linux" type="button">Linux</button>
-      </div>
-    </div>
-    <ol class="race" id="race"></ol>
-  </section>
-
-  <section class="section" id="waiting-section">
-    <div class="section-head"><div>
-      <p class="kicker"><span data-i18n="waiting.kicker"></span> <span class="slashes">///</span></p>
-      <h2 data-i18n="waiting.title"></h2>
-    </div></div>
-    <ul class="mini" id="waiting"></ul>
-  </section>
-  </div>
-
-  <div id="view-bw" hidden>
-  <section class="hero">
-    <div class="hud logo-frame"><img id="logo-img-bw" alt="Watcher"></div>
-    <div class="hud leader">
-      <p class="kicker"><span data-i18n="bw.leader"></span> <span class="slashes">///</span></p>
-      <h1 id="bw-leader-name">—</h1>
-      <div class="by" id="bw-leader-by"></div>
-      <div class="hero-row">
-        <div class="big" id="bw-leader-score">—</div>
-        <div class="hero-meta" id="bw-hero-meta"></div>
-      </div>
-      <div class="bar"><div class="bar-track lg"><div class="bar-fill" id="bw-hero-fill"></div></div></div>
-    </div>
-  </section>
-  <div class="stats" id="bw-stats"></div>
-
-  <section class="section">
-    <div class="section-head">
-      <div>
-        <p class="kicker"><span data-i18n="race.kicker"></span> <span class="slashes">///</span></p>
-        <h2 data-i18n="bw.race.title"></h2>
-        <p class="sub" data-i18n="bw.race.sub"></p>
-      </div>
-      <span class="spacer"></span>
-      <div class="chips" id="bw-tab">
-        <button class="chip is-on" data-tab="all" type="button" data-i18n="bw.tab.all"></button>
-        <button class="chip" data-tab="low" type="button" data-i18n="bw.tab.low"></button>
-      </div>
-      <div class="chips" id="bw-view">
-        <button class="chip is-on" data-view="all" type="button" data-i18n="view.all"></button>
-        <button class="chip" data-view="fav" type="button" data-i18n="view.fav"></button>
-      </div>
-      <div class="chips" id="bw-sort">
-        <button class="chip is-on" data-sort="rank" type="button" data-i18n="sort.rank"></button>
-        <button class="chip" data-sort="commit" type="button" data-i18n="sort.commit"></button>
-      </div>
-    </div>
-    <div class="filters">
-      <div class="chips" id="bw-gpu">
-        <button class="chip is-on" data-gpu="" type="button" data-i18n="f.anyGpu"></button>
-        <button class="chip" data-gpu="amd" type="button">AMD</button>
-        <button class="chip" data-gpu="nvidia" type="button">NVIDIA</button>
-      </div>
-      <div class="chips" id="bw-os">
-        <button class="chip is-on" data-os="" type="button" data-i18n="f.anyOs"></button>
-        <button class="chip" data-os="windows" type="button">Windows</button>
-        <button class="chip" data-os="linux" type="button">Linux</button>
-      </div>
-    </div>
-    <ol class="race" id="bw-race"></ol>
-  </section>
-  </div>
-
-  <section class="section">
+  <section class="section" id="log-section">
     <div class="section-head"><div>
       <p class="kicker"><span data-i18n="log.kicker"></span> <span class="slashes">///</span></p>
       <h2 data-i18n="log.title"></h2>
@@ -691,7 +687,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     <p class="u-intro" data-i18n="u.intro"></p>
     <div class="chips" id="u-filter">
       <button class="chip is-on" data-k="" type="button" data-i18n="u.f.all"></button>
-      <button class="chip" data-k="dmca" type="button">DMCA</button>
+      <button class="chip" data-k="dmca" type="button" data-i18n="u.f.dmca"></button>
       <button class="chip" data-k="tos" type="button" data-i18n="u.f.tos"></button>
       <button class="chip" data-k="removed" type="button" data-i18n="u.f.removed"></button>
       <button class="chip" data-k="private" type="button" data-i18n="u.f.private"></button>
@@ -709,7 +705,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     <fieldset>
       <legend data-i18n="s.general"></legend>
       <div class="row"><div><label for="language" data-i18n="s.language"></label><small data-i18n="s.languageHelp"></small></div>
-        <select id="language"><option value="auto" data-i18n="s.langAuto"></option><option value="en">English</option><option value="fr">Français</option></select></div>
+        <select id="language"><option value="auto" data-i18n="s.langAuto"></option><option value="en" data-i18n="s.langEn"></option><option value="fr" data-i18n="s.langFr"></option></select></div>
     </fieldset>
 
     <fieldset>
@@ -724,7 +720,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     </fieldset>
 
     <fieldset>
-      <legend>GitHub</legend>
+      <legend data-i18n="s.legendGitHub"></legend>
       <div class="row"><div><span class="lbl" data-i18n="s.ghFollow"></span><small data-i18n="s.ghFollowHelp"></small></div><label class="switch"><input type="checkbox" id="github_enabled"><i></i></label></div>
       <div class="row sub-row" data-dep="github_enabled"><div><label for="github_interval_min" data-i18n="s.ghEvery"></label><small data-i18n="s.ghEveryHelp"></small></div><input class="num" type="number" min="5" max="1440" id="github_interval_min"><span class="unit">min</span></div>
       <div class="row sub-row" data-dep="github_enabled"><div><label for="github_token" data-i18n="s.token"></label><small id="token-state"></small></div><input class="txt" type="password" id="github_token" placeholder="ghp_…"></div>
@@ -732,7 +728,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     </fieldset>
 
     <fieldset>
-      <legend>Notifications</legend>
+      <legend data-i18n="s.legendNotify"></legend>
       <div class="row"><div><span class="lbl" data-i18n="s.notify"></span><small data-i18n="s.notifyHelp"></small></div><label class="switch"><input type="checkbox" id="notify"><i></i></label></div>
       <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nPw"></span><small data-i18n="s.nSitesHelp"></small></div><label class="switch"><input type="checkbox" id="notify_pw"><i></i></label></div>
       <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nBw"></span></div><label class="switch"><input type="checkbox" id="notify_bw"><i></i></label></div>
@@ -747,7 +743,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nCommit"></span></div><label class="switch"><input type="checkbox" id="notify_commits"><i></i></label></div>
       <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.nEvery"></span><small data-i18n="s.nEveryHelp"></small></div><label class="switch"><input type="checkbox" id="notify_every_update"><i></i></label></div>
       <div class="row sub-row" data-dep="notify"><div><label for="sound" data-i18n="s.sound"></label></div>
-        <select id="sound"><option value="Default" data-i18n="snd.default"></option><option value="IM" data-i18n="snd.im"></option><option value="Mail" data-i18n="snd.mail"></option><option value="Reminder" data-i18n="snd.reminder"></option><option value="SMS">SMS</option><option value="" data-i18n="snd.silent"></option></select></div>
+        <select id="sound"><option value="Default" data-i18n="snd.default"></option><option value="IM" data-i18n="snd.im"></option><option value="Mail" data-i18n="snd.mail"></option><option value="Reminder" data-i18n="snd.reminder"></option><option value="SMS" data-i18n="snd.sms"></option><option value="" data-i18n="snd.silent"></option></select></div>
       <div class="row sub-row" data-dep="notify"><div><span class="lbl" data-i18n="s.persistent"></span><small data-i18n="s.persistentHelp"></small></div><label class="switch"><input type="checkbox" id="persistent"><i></i></label></div>
       <div class="btn-row" style="align-items:center"><button class="btn" type="button" id="test-toast" data-i18n="s.test"></button><span class="toast-res" id="toast-res"></span></div>
     </fieldset>
@@ -769,7 +765,6 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       <legend data-i18n="s.display"></legend>
       <div class="row"><div><span class="lbl" data-i18n="s.glow"></span></div><label class="switch"><input type="checkbox" id="glow"><i></i></label></div>
       <div class="row"><div><span class="lbl" data-i18n="s.anim"></span></div><label class="switch"><input type="checkbox" id="animations"><i></i></label></div>
-      <div class="row"><div><span class="lbl" data-i18n="s.compact"></span><small data-i18n="s.compactHelp"></small></div><label class="switch"><input type="checkbox" id="compact"><i></i></label></div>
       <div class="row"><div><span class="lbl" data-i18n="s.showWaiting"></span></div><label class="switch"><input type="checkbox" id="show_waiting"><i></i></label></div>
     </fieldset>
 
@@ -786,7 +781,10 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
 
     <fieldset>
       <legend data-i18n="s.about"></legend>
-      <div class="row"><div><span class="lbl">Watcher</span><small><span id="about-version"></span> · <span data-i18n="s.aboutText"></span></small><small data-i18n="s.aboutLegal"></small></div></div>
+      <div class="row about-row">
+        <img id="about-logo" class="about-logo" alt="" data-i18n-title="settings">
+        <div><span class="lbl">Watcher</span><small><span id="about-version"></span> · <span data-i18n="s.aboutText"></span></small><small data-i18n="s.aboutLegal"></small></div>
+      </div>
       <div class="row"><div><span class="lbl" data-i18n="s.updAuto"></span><small data-i18n="s.updAutoHelp"></small></div><label class="switch"><input type="checkbox" id="check_updates"><i></i></label></div>
       <div class="btn-row" style="align-items:center"><button class="btn" type="button" id="update-check" data-i18n="s.updCheck"></button><span class="upd-status" id="update-status"></span></div>
       <div class="btn-row"><button class="btn" type="button" data-act="open-notif-settings" data-i18n="s.winNotif"></button></div>
@@ -807,7 +805,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     en: {
       'u.title': 'Unavailable repositories',
       'u.intro': 'Builds whose code can no longer be reached: taken down by GitHub after a DMCA notice, removed for a Terms of Service violation, deleted or made private, or never published. Built from what Watcher sees on GitHub and what PortWatch VI and BuildWatch publish; updated at every check.',
-      'u.f.all': 'All', 'u.f.tos': 'Terms of Service', 'u.f.removed': 'Deleted / private', 'u.f.private': 'No public code',
+      'u.f.all': 'All', 'u.f.dmca': 'DMCA', 'u.f.tos': 'Terms of Service', 'u.f.removed': 'Deleted / private', 'u.f.private': 'No public code',
       'u.k.dmca': 'DMCA', 'u.k.tos': 'GitHub Terms of Service', 'u.k.removed': 'Deleted or private', 'u.k.private': 'No public code',
       'u.site.pw': 'PortWatch VI race', 'u.site.bw': 'BuildWatch', 'u.site.pw-tracker': 'PortWatch tracker', 'u.site.pw-watch': 'PortWatch watchlist',
       'u.seen': 'Seen by Watcher {0}', 'u.http': 'HTTP {0}', 'u.notePw': 'PortWatch VI says', 'u.notice': 'DMCA notice on GitHub', 'u.lastCommit': 'Last known commit {0}',
@@ -819,6 +817,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'upd.manual': 'Version {0} is available, but it can’t be installed from here: open the release page.',
       's.updAuto': 'Check for updates', 's.updAutoHelp': 'At start and every 6 hours, on GitHub. A notification tells you once per new version.', 's.updCheck': 'Check now',
       'rel.new': 'New release of {0}', 'rel.open': 'See the release ↗', 'rel.dismiss': 'Dismiss', 'rel.dismissAll': 'Dismiss all',
+      'bw.releases': 'Releases',
       'rel.tag': 'Release {0}', 'rel.tagTip': 'Latest release: {0} ({1}). Open its page.', 'kind.release': 'Release',
       's.nRel': 'New releases of builds', 's.nRelHelp': 'A build publishing a new version on GitHub. For favourites, the notification stays on screen and a banner shows in Watcher.',
       's.nRelFav': 'Favourites only (on screen)', 's.nRelAll': 'All builds', 's.nRelOff': 'Off',
@@ -831,7 +830,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'wt.unavail.private': 'No public code: it can’t be downloaded, so Watcher does not recommend it',
       'wt.recs.noneLow': 'No {0} build tested on an 8 GB card yet.',
       'wt.recs.near': 'Least demanding builds measured, at 1440p upscaled to 4K: probably too heavy for 8 GB at that setting.',
-      'f.anyGpu': 'All GPUs', 'f.anyOs': 'All systems', 'f.empty': 'No build matches these filters.',
+      'f.anyGpu': 'All GPUs', 'f.anyOs': 'All systems', 'f.windows': 'Windows', 'f.linux': 'Linux', 'f.empty': 'No build matches these filters.',
       'tag.slowTip': 'Runs badly on {0}: under half the frame rate of the best one ({1} reports)', 'tag.worksTip': 'Runs on {0} ({1} reports, {2} FPS on the reference PC)',
       'tag.onlyTip': 'Runs on {0} only', 'tag.osBw': 'Tested on {0}',
       'badge.dmca': 'DMCA', 'badge.gone': 'Removed',
@@ -839,14 +838,12 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'repo.dmca': 'Repository taken down by GitHub (DMCA) {0}', 'repo.gone': 'Repository no longer on GitHub {0}', 'commit.lastKnown': 'last known commit {0}',
       'm.repo.blocked': '{0}: repository blocked by GitHub for legal reasons (HTTP 451, usually a DMCA takedown)',
       'm.repo.gone': '{0}: repository no longer found on GitHub (HTTP {1})', 'm.repo.back': '{0}: repository available again on GitHub',
-      'wt.leader': 'Watcher ranking leader', 'wt.recs.kicker': 'Recommendations', 'wt.recs.title': 'Which build for your PC?',
-      'wt.recs.sub': 'The best builds for each type of PC and graphics card brand, from both sites combined. Builds with too little evidence (fewer than about 60 PortWatch testers and no verified BuildWatch test) are left out.',
+      'wt.recs.title': 'Which build for your PC?',
       'wt.tier.low': 'Low-end', 'wt.tier.mid': 'Mid-range', 'wt.tier.high': 'High-end',
       'wt.profile.low': '8 GB of VRAM and 16 GB of RAM, e.g. RTX 4060, RTX 5050, RX 7600. Based on BuildWatch’s low-end tests, or on a measured use of 8 GB of VRAM at most; other builds are left out.',
       'wt.profile.mid': '12 GB of VRAM and 32 GB of RAM, e.g. RTX 4070, RTX 5070, RX 7700 XT: PortWatch’s reference PC. Builds needing more memory are marked down.',
       'wt.profile.high': '16 GB of VRAM or more, e.g. RTX 4080, RTX 5080, RX 9070 XT. Graphics weigh more and memory is no limit.',
-      'wt.recs.none': 'No build tested for this combination yet.', 'wt.race.title': 'The Watcher ranking',
-      'wt.race.sub': 'Both sites’ measures put on one scale and combined, weighted by how much each one can be trusted. See the method below.',
+      'wt.recs.none': 'No build tested for this combination yet.',
       'wt.conf.hi': 'High confidence', 'wt.conf.mid': 'Medium confidence', 'wt.conf.lo': 'Low confidence',
       'wt.conf.tip': 'Confidence {0}%: how much test data stands behind this score',
       'wt.m.p': 'Progress', 'wt.m.f': 'FPS', 'wt.m.s': 'Stability', 'wt.m.g': 'Graphics', 'wt.m.h': 'Story',
@@ -867,27 +864,28 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       's.bwEnabled': 'Follow BuildWatch', 's.bwEnabledHelp': 'buildwatch.online: builds tested on the site’s own PC.',
       's.nPw': 'PortWatch VI changes', 's.nBw': 'BuildWatch changes',
       's.nSitesHelp': 'Sites that send notifications. A new commit is notified if the build is listed on a ticked site.',
-      'bw.leader': 'Best verified build', 'bw.race.title': 'The BuildWatch race',
-      'bw.race.sub': 'Builds tested by BuildWatch on its own test PC and ranked by its score. “Estimated” builds have not been tested by the site yet.',
       'bw.tab.all': 'All', 'bw.tab.low': 'Low-end', 'bw.by': 'by {0}',
       'bw.verified': '✓ Verified', 'bw.estimated': '~ Estimated', 'bw.verifiedTip': 'Tested on the BuildWatch test PC', 'bw.estimatedTip': 'Not tested by BuildWatch yet: the score is an estimate',
       'bw.lowEnd': 'Low-end #{0}', 'bw.m.story': 'Story', 'bw.m.stability': 'Stability', 'bw.m.graphics': 'Graphics', 'bw.m.fps': 'FPS',
       'bw.proscons': 'Pros and cons', 'bw.pros': 'Pros', 'bw.cons': 'Cons',
-      'bw.stat.updated': 'Scores updated', 'bw.stat.verified': 'Verified builds', 'bw.stat.playable': 'Playable builds',
       'bw.status.Playable': 'Playable', 'bw.status.In-Game': 'In-game', 'bw.status.Private': 'Private',
       'bw.empty': 'No build in this tab.', 'bw.footer': 'Data: buildwatch.online (builds.js) and the GitHub API.',
       'm.update.bw': 'BuildWatch data updated', 'm.err.bw.noprojects': 'builds.js no longer contains the “projects” list.',
       'm.err.bw.noscore': 'No readable score in builds.js (“score” field missing).',
       refresh: 'Refresh', settings: 'Settings', close: 'Close', retry: 'Retry', openSite: 'Open the site', openLog: 'Open the log',
-      leader: 'Current leader', 'race.kicker': 'Leaderboard', 'race.title': 'The race',
-      'race.sub': 'Builds tested in PortWatch Lab, ranked by community score (best RT mode, 25 testers minimum).',
+      'since.title': 'Since your last visit', 'since.seeAll': 'See all', 'since.partial': 'Partial history — older changes may be missing.',
+      'since.deltaPt': '{0} pt', 'since.deltaPct': '{0} %', 'since.commit': 'new commit', 'since.release': 'release {0}',
+      'filters.btn': 'Filters', 'leader.lbl': 'Leader', 'f.nvidia': 'NVIDIA', 'f.amd': 'AMD', 'detail.pick': 'Select a build in the list.',
+      'detail.tab.scores': 'Scores', 'detail.tab.metrics': 'Metrics', 'detail.tab.pc': 'By PC', 'detail.tab.plus': 'More',
+      'detail.back': '← Back',
+      'nav.wt': 'Watcher', 'nav.pw': 'PortWatch VI', 'nav.bw': 'BuildWatch',
+      'nav.wtShort': 'WT', 'nav.pwShort': 'PW', 'nav.bwShort': 'BW',
       'view.all': 'All', 'view.fav': 'Favourites', 'sort.rank': 'Progress', 'sort.commit': 'Last commit',
-      'waiting.kicker': 'Waiting', 'waiting.title': 'Not enough testers yet', 'log.kicker': 'History', 'log.title': 'Change log',
+      'waiting.title': 'Not enough testers yet', 'log.kicker': 'History', 'log.title': 'Change log',
       footer: 'Data: portwatch-vi.xyz (community.json, tracker.json) and the GitHub API.',
       'st.checking': 'Checking…', 'st.fault': 'Data error', 'st.offline': 'Offline', 'st.nextTry': 'Next try: {0}',
       'st.checked': 'Checked <b>{0}</b>', 'st.next': 'Next: {0}',
       noData: 'Waiting for data', testers: '{0} testers', ref: 'Ref.: {0}',
-      'stat.lab': 'Lab scores', 'stat.tracker': 'Site tracker', 'stat.commit': 'Last commit', 'stat.testers': 'Testers / reports',
       'fatal.data': 'Watcher can no longer read the site’s data',
       'fatal.dataHint': 'The site has most likely changed how its data is organised. A new version of Watcher is needed. Notifications are paused meanwhile, and Watcher retries at every check.',
       'fatal.net': 'Cannot reach {0}', 'fatal.netHint': 'Check your internet connection. Watcher retries automatically.',
@@ -909,7 +907,8 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'step.loads': 'Exe runs', 'step.boots': 'First frame', 'step.menu': 'Main menu', 'step.world': 'In the world', 'step.playable': 'Playable',
       'step.groundwork': 'Groundwork', 'step.complete': 'Complete',
       'ago.now': 'just now', 'ago.min': '{0} min ago', 'ago.h': '{0} h ago', 'ago.hm': '{0} h {1} ago', 'ago.d1': '1 day ago', 'ago.d': '{0} days ago',
-      's.general': 'General', 's.language': 'Language', 's.languageHelp': 'Automatic follows the Windows language.', 's.langAuto': 'Automatic (system)',
+      's.general': 'General', 's.language': 'Language', 's.languageHelp': 'Automatic follows the Windows language.', 's.langAuto': 'Automatic (system)', 's.langEn': 'English', 's.langFr': 'French',
+      's.legendGitHub': 'GitHub', 's.legendNotify': 'Notifications',
       's.checks': 'Checks', 's.siteData': 'Site data', 's.siteDataHelp': 'How often community.json and tracker.json are read. The Lab recalculates about every 15 min.',
       's.ghFollow': 'Follow commits', 's.ghFollowHelp': 'Reads the last commit of each repository on GitHub.',
       's.ghEvery': 'Frequency', 's.ghEveryHelp': 'No GitHub account needed: without a token, Watcher reads each repository’s public commit feed, which has no hourly limit. 15 min is a good pace.',
@@ -919,7 +918,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       's.nRank': 'Rank change', 's.nScore': 'Score change', 's.threshold': 'Minimum score change', 's.thresholdHelp': 'Smaller moves are ignored.',
       's.nNew': 'New ranked build', 's.nLeft': 'Build leaving the race', 's.nCommit': 'New commit',
       's.nEvery': 'Every data update', 's.nEveryHelp': 'Even when the ranking does not change. About every 15 min.',
-      's.sound': 'Sound', 'snd.default': 'Default', 'snd.im': 'Message', 'snd.mail': 'Mail', 'snd.reminder': 'Reminder', 'snd.silent': 'Silent',
+      's.sound': 'Sound', 'snd.default': 'Default', 'snd.im': 'Message', 'snd.mail': 'Mail', 'snd.reminder': 'Reminder', 'snd.sms': 'SMS', 'snd.silent': 'Silent',
       's.persistent': 'Stay on screen', 's.persistentHelp': 'The notification stays until you close it.',
       's.test': 'Send a test notification', 's.testSending': 'Sending…',
       's.testOk': 'Sent to Windows. Nothing on screen? Check “Do not disturb” and Watcher’s notifications in Settings > System > Notifications.',
@@ -929,7 +928,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       's.startup': 'Startup and window', 's.autostart': 'Start with Windows', 's.autostartHelp': 'Starts minimised in the notification area.',
       's.startMin': 'Start minimised', 's.startMinHelp': 'Also when launched by hand.',
       's.closeTray': 'Close = minimise', 's.closeTrayHelp': 'The close button keeps Watcher in the notification area. Off: it quits.',
-      's.display': 'Display', 's.glow': 'Glow effects', 's.anim': 'Animations', 's.compact': 'Compact mode', 's.compactHelp': 'Hides the steps and some tags.',
+      's.display': 'Display', 's.glow': 'Glow effects', 's.anim': 'Animations',
       's.showWaiting': '“Waiting” section',
       's.data': 'Data', 's.openFolder': 'Open the folder', 's.resetHistory': 'Clear history', 's.resetSettings': 'Default settings', 's.quit': 'Quit Watcher',
       's.confirmHistory': 'Clear the log and the move badges?', 's.confirmSettings': 'Reset every setting to default (favourites are kept)?',
@@ -954,7 +953,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     fr: {
       'u.title': 'Dépôts indisponibles',
       'u.intro': 'Builds dont le code n’est plus accessible : bloqués par GitHub après une demande DMCA, retirés pour non-respect des conditions d’utilisation, supprimés ou passés en privé, ou jamais publiés. D’après ce que Watcher constate sur GitHub et ce que publient PortWatch VI et BuildWatch ; mis à jour à chaque vérification.',
-      'u.f.all': 'Tous', 'u.f.tos': 'Conditions GitHub', 'u.f.removed': 'Supprimés / privés', 'u.f.private': 'Sans code public',
+      'u.f.all': 'Tous', 'u.f.dmca': 'DMCA', 'u.f.tos': 'Conditions GitHub', 'u.f.removed': 'Supprimés / privés', 'u.f.private': 'Sans code public',
       'u.k.dmca': 'DMCA', 'u.k.tos': 'Conditions d’utilisation GitHub', 'u.k.removed': 'Supprimé ou privé', 'u.k.private': 'Sans code public',
       'u.site.pw': 'Course PortWatch VI', 'u.site.bw': 'BuildWatch', 'u.site.pw-tracker': 'Tracker PortWatch', 'u.site.pw-watch': 'Watchlist PortWatch',
       'u.seen': 'Constaté par Watcher {0}', 'u.http': 'HTTP {0}', 'u.notePw': 'Selon PortWatch VI', 'u.notice': 'Avis DMCA sur GitHub', 'u.lastCommit': 'Dernier commit connu {0}',
@@ -966,6 +965,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'upd.manual': 'La version {0} est disponible, mais ne peut pas être installée d’ici : ouvre la page de la release.',
       's.updAuto': 'Rechercher les mises à jour', 's.updAutoHelp': 'Au lancement et toutes les 6 heures, sur GitHub. Une notification te prévient une fois par nouvelle version.', 's.updCheck': 'Vérifier maintenant',
       'rel.new': 'Nouvelle release de {0}', 'rel.open': 'Voir la release ↗', 'rel.dismiss': 'Ignorer', 'rel.dismissAll': 'Tout ignorer',
+      'bw.releases': 'Releases',
       'rel.tag': 'Release {0}', 'rel.tagTip': 'Dernière release : {0} ({1}). Ouvrir sa page.', 'kind.release': 'Release',
       's.nRel': 'Nouvelles releases des builds', 's.nRelHelp': 'Un build qui publie une nouvelle version sur GitHub. Pour tes favoris, la notification reste à l’écran et un bandeau s’affiche dans Watcher.',
       's.nRelFav': 'Favoris seulement (à l’écran)', 's.nRelAll': 'Tous les builds', 's.nRelOff': 'Désactivées',
@@ -978,7 +978,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'wt.unavail.private': 'Pas de code public : il ne peut pas être téléchargé, Watcher ne le recommande donc pas',
       'wt.recs.noneLow': 'Aucun build {0} testé sur une carte 8 Go pour l’instant.',
       'wt.recs.near': 'Les moins gourmands mesurés, en 1440p upscalé en 4K : probablement trop lourds pour 8 Go à ce réglage.',
-      'f.anyGpu': 'Toutes les cartes', 'f.anyOs': 'Tous les systèmes', 'f.empty': 'Aucun build ne correspond à ces filtres.',
+      'f.anyGpu': 'Toutes les cartes', 'f.anyOs': 'Tous les systèmes', 'f.windows': 'Windows', 'f.linux': 'Linux', 'f.empty': 'Aucun build ne correspond à ces filtres.',
       'tag.slowTip': 'Tourne mal sur {0} : moins de la moitié des FPS de la meilleure ({1} rapports)', 'tag.worksTip': 'Tourne sur {0} ({1} rapports, {2} FPS sur le PC de référence)',
       'tag.onlyTip': 'Tourne uniquement sur {0}', 'tag.osBw': 'Testé sous {0}',
       'badge.dmca': 'DMCA', 'badge.gone': 'Supprimé',
@@ -986,14 +986,12 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'repo.dmca': 'Dépôt retiré par GitHub (DMCA) {0}', 'repo.gone': 'Dépôt disparu de GitHub {0}', 'commit.lastKnown': 'dernier commit connu {0}',
       'm.repo.blocked': '{0} : dépôt bloqué par GitHub pour raisons légales (HTTP 451, en général une demande DMCA)',
       'm.repo.gone': '{0} : dépôt introuvable sur GitHub (HTTP {1})', 'm.repo.back': '{0} : dépôt de nouveau disponible sur GitHub',
-      'wt.leader': 'Leader du classement Watcher', 'wt.recs.kicker': 'Recommandations', 'wt.recs.title': 'Quel build pour ton PC ?',
-      'wt.recs.sub': 'Les meilleurs builds pour chaque type de PC et chaque marque de carte graphique, d’après les deux sites combinés. Les builds trop peu testés (moins d’environ 60 testeurs PortWatch et aucun test BuildWatch vérifié) sont écartés.',
+      'wt.recs.title': 'Quel build pour ton PC ?',
       'wt.tier.low': 'Petite config', 'wt.tier.mid': 'Milieu de gamme', 'wt.tier.high': 'Haut de gamme',
       'wt.profile.low': '8 Go de VRAM et 16 Go de RAM, par ex. RTX 4060, RTX 5050, RX 7600. D’après les tests petites configs de BuildWatch, ou une utilisation mesurée de 8 Go de VRAM au plus ; les autres builds sont écartés.',
       'wt.profile.mid': '12 Go de VRAM et 32 Go de RAM, par ex. RTX 4070, RTX 5070, RX 7700 XT : le PC de référence de PortWatch. Les builds qui demandent plus de mémoire sont pénalisés.',
       'wt.profile.high': '16 Go de VRAM ou plus, par ex. RTX 4080, RTX 5080, RX 9070 XT. Les graphismes comptent davantage et la mémoire n’est pas une limite.',
-      'wt.recs.none': 'Aucun build testé pour cette combinaison pour l’instant.', 'wt.race.title': 'Le classement Watcher',
-      'wt.race.sub': 'Les mesures des deux sites ramenées sur la même échelle et combinées, selon la confiance qu’on peut accorder à chacune. Voir la méthode plus bas.',
+      'wt.recs.none': 'Aucun build testé pour cette combinaison pour l’instant.',
       'wt.conf.hi': 'Confiance haute', 'wt.conf.mid': 'Confiance moyenne', 'wt.conf.lo': 'Confiance faible',
       'wt.conf.tip': 'Confiance {0} % : quantité de tests derrière ce score',
       'wt.m.p': 'Progression', 'wt.m.f': 'FPS', 'wt.m.s': 'Stabilité', 'wt.m.g': 'Graphismes', 'wt.m.h': 'Histoire',
@@ -1014,27 +1012,28 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       's.bwEnabled': 'Suivre BuildWatch', 's.bwEnabledHelp': 'buildwatch.online : builds testés sur le PC du site.',
       's.nPw': 'Changements PortWatch VI', 's.nBw': 'Changements BuildWatch',
       's.nSitesHelp': 'Sites qui envoient des notifications. Un nouveau commit est notifié si le build figure sur un site coché.',
-      'bw.leader': 'Meilleur build vérifié', 'bw.race.title': 'La course BuildWatch',
-      'bw.race.sub': 'Builds testés par BuildWatch sur son propre PC de test et classés selon son score. Les builds « estimés » n’ont pas encore été testés par le site.',
       'bw.tab.all': 'Tous', 'bw.tab.low': 'Petites configs', 'bw.by': 'par {0}',
       'bw.verified': '✓ Vérifié', 'bw.estimated': '~ Estimé', 'bw.verifiedTip': 'Testé sur le PC de test de BuildWatch', 'bw.estimatedTip': 'Pas encore testé par BuildWatch : le score est une estimation',
       'bw.lowEnd': 'Petites configs #{0}', 'bw.m.story': 'Histoire', 'bw.m.stability': 'Stabilité', 'bw.m.graphics': 'Graphismes', 'bw.m.fps': 'FPS',
       'bw.proscons': 'Points forts et faibles', 'bw.pros': 'Points forts', 'bw.cons': 'Points faibles',
-      'bw.stat.updated': 'Scores mis à jour', 'bw.stat.verified': 'Builds vérifiés', 'bw.stat.playable': 'Builds jouables',
       'bw.status.Playable': 'Jouable', 'bw.status.In-Game': 'En jeu', 'bw.status.Private': 'Privé',
       'bw.empty': 'Aucun build dans cet onglet.', 'bw.footer': 'Données : buildwatch.online (builds.js) et API GitHub.',
       'm.update.bw': 'Données BuildWatch mises à jour', 'm.err.bw.noprojects': 'builds.js ne contient plus la liste « projects ».',
       'm.err.bw.noscore': 'Aucun score lisible dans builds.js (champ « score » introuvable).',
       refresh: 'Actualiser', settings: 'Paramètres', close: 'Fermer', retry: 'Réessayer', openSite: 'Ouvrir le site', openLog: 'Ouvrir le journal',
-      leader: 'Leader actuel', 'race.kicker': 'Classement', 'race.title': 'La course',
-      'race.sub': 'Builds testés dans PortWatch Lab, classés par score communautaire (meilleur mode RT, 25 testeurs minimum).',
+      'since.title': 'Depuis ta dernière visite', 'since.seeAll': 'Voir tout', 'since.partial': 'Historique partiel — les changements plus anciens peuvent manquer.',
+      'since.deltaPt': '{0} pt', 'since.deltaPct': '{0} %', 'since.commit': 'nouveau commit', 'since.release': 'release {0}',
+      'filters.btn': 'Filtres', 'leader.lbl': 'Leader', 'f.nvidia': 'NVIDIA', 'f.amd': 'AMD', 'detail.pick': 'Sélectionne un build dans la liste.',
+      'detail.tab.scores': 'Scores', 'detail.tab.metrics': 'Métriques', 'detail.tab.pc': 'Par config', 'detail.tab.plus': 'Plus',
+      'detail.back': '← Retour',
+      'nav.wt': 'Watcher', 'nav.pw': 'PortWatch VI', 'nav.bw': 'BuildWatch',
+      'nav.wtShort': 'WT', 'nav.pwShort': 'PW', 'nav.bwShort': 'BW',
       'view.all': 'Tous', 'view.fav': 'Favoris', 'sort.rank': 'Progression', 'sort.commit': 'Dernier commit',
-      'waiting.kicker': 'En attente', 'waiting.title': 'Pas encore assez de testeurs', 'log.kicker': 'Historique', 'log.title': 'Journal des changements',
+      'waiting.title': 'Pas encore assez de testeurs', 'log.kicker': 'Historique', 'log.title': 'Journal des changements',
       footer: 'Données : portwatch-vi.xyz (community.json, tracker.json) et API GitHub.',
       'st.checking': 'Vérification…', 'st.fault': 'Erreur de données', 'st.offline': 'Hors ligne', 'st.nextTry': 'Prochain essai : {0}',
       'st.checked': 'Vérifié <b>{0}</b>', 'st.next': 'Prochaine : {0}',
       noData: 'En attente de données', testers: '{0} testeurs', ref: 'Réf. : {0}',
-      'stat.lab': 'Scores Lab', 'stat.tracker': 'Tracker du site', 'stat.commit': 'Dernier commit', 'stat.testers': 'Testeurs / rapports',
       'fatal.data': 'Watcher ne peut plus lire les données du site',
       'fatal.dataHint': 'Le site a sûrement changé l’organisation de ses données. Une nouvelle version de Watcher est nécessaire. Les notifications sont suspendues en attendant, et Watcher réessaie à chaque vérification.',
       'fatal.net': 'Impossible de joindre {0}', 'fatal.netHint': 'Vérifie ta connexion internet. Watcher réessaie automatiquement.',
@@ -1056,7 +1055,8 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       'step.loads': 'Exe lancé', 'step.boots': 'Première image', 'step.menu': 'Menu principal', 'step.world': 'Dans le monde', 'step.playable': 'Jouable',
       'step.groundwork': 'Fondations', 'step.complete': 'Terminé',
       'ago.now': 'à l’instant', 'ago.min': 'il y a {0} min', 'ago.h': 'il y a {0} h', 'ago.hm': 'il y a {0} h {1}', 'ago.d1': 'il y a 1 jour', 'ago.d': 'il y a {0} jours',
-      's.general': 'Général', 's.language': 'Langue', 's.languageHelp': 'Automatique suit la langue de Windows.', 's.langAuto': 'Automatique (système)',
+      's.general': 'Général', 's.language': 'Langue', 's.languageHelp': 'Automatique suit la langue de Windows.', 's.langAuto': 'Automatique (système)', 's.langEn': 'Anglais', 's.langFr': 'Français',
+      's.legendGitHub': 'GitHub', 's.legendNotify': 'Notifications',
       's.checks': 'Vérifications', 's.siteData': 'Données du site', 's.siteDataHelp': 'Fréquence de lecture de community.json et tracker.json. Le Lab recalcule environ toutes les 15 min.',
       's.ghFollow': 'Suivre les commits', 's.ghFollowHelp': 'Lit le dernier commit de chaque dépôt sur GitHub.',
       's.ghEvery': 'Fréquence', 's.ghEveryHelp': 'Pas besoin de compte GitHub : sans token, Watcher lit le flux public des commits de chaque dépôt, sans limite horaire. 15 min est un bon rythme.',
@@ -1066,7 +1066,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       's.nRank': 'Changement de rang', 's.nScore': 'Changement de score', 's.threshold': 'Écart de score minimal', 's.thresholdHelp': 'Ignore les variations plus petites.',
       's.nNew': 'Nouveau build classé', 's.nLeft': 'Build qui quitte le classement', 's.nCommit': 'Nouveau commit',
       's.nEvery': 'Chaque mise à jour des données', 's.nEveryHelp': 'Même sans changement de classement. Environ toutes les 15 min.',
-      's.sound': 'Son', 'snd.default': 'Par défaut', 'snd.im': 'Message', 'snd.mail': 'Courrier', 'snd.reminder': 'Rappel', 'snd.silent': 'Silencieux',
+      's.sound': 'Son', 'snd.default': 'Par défaut', 'snd.im': 'Message', 'snd.mail': 'Courrier', 'snd.reminder': 'Rappel', 'snd.sms': 'SMS', 'snd.silent': 'Silencieux',
       's.persistent': 'Rester à l’écran', 's.persistentHelp': 'La notification reste jusqu’à ce que tu la fermes.',
       's.test': 'Tester une notification', 's.testSending': 'Envoi…',
       's.testOk': 'Envoyée à Windows. Rien à l’écran ? Vérifie « Ne pas déranger » et les notifications de Watcher dans Paramètres > Système > Notifications.',
@@ -1076,7 +1076,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       's.startup': 'Démarrage et fenêtre', 's.autostart': 'Lancer avec Windows', 's.autostartHelp': 'Démarre réduit dans la zone de notification.',
       's.startMin': 'Démarrer réduit', 's.startMinHelp': 'Même au lancement manuel.',
       's.closeTray': 'Fermer = réduire', 's.closeTrayHelp': 'La croix garde Watcher dans la zone de notification. Désactivé : la croix quitte.',
-      's.display': 'Affichage', 's.glow': 'Effets lumineux', 's.anim': 'Animations', 's.compact': 'Mode compact', 's.compactHelp': 'Cache les étapes et une partie des étiquettes.',
+      's.display': 'Affichage', 's.glow': 'Effets lumineux', 's.anim': 'Animations',
       's.showWaiting': 'Section « En attente »',
       's.data': 'Données', 's.openFolder': 'Ouvrir le dossier', 's.resetHistory': 'Effacer l’historique', 's.resetSettings': 'Paramètres par défaut', 's.quit': 'Quitter Watcher',
       's.confirmHistory': 'Effacer le journal et les badges de mouvement ?', 's.confirmSettings': 'Remettre tous les paramètres par défaut (les favoris sont gardés) ?',
@@ -1115,9 +1115,11 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   /* ---------- helpers ---------- */
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => document.querySelectorAll(s);
+  const setInnerIfChanged = (el, html) => { if (el && el.innerHTML !== html) el.innerHTML = html; };
   const post = (m) => window.ipc.postMessage(m);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
+  const HOST_REPO_RE = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[A-Za-z0-9_.-]+){2,4}$/i;
   const STEPS = ['loads', 'boots', 'menu', 'world', 'playable'];
   const stepLabel = (k) => (I18N.en['step.' + k] ? t('step.' + k) : k);
   // Lab scale: the ladder fills 0-30 %, Playable at 30.
@@ -1134,7 +1136,35 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   let bwTab = 'all', bwView = 'all', bwSort = 'rank';
   let wtTier = 'mid', wtView = 'all', wtSort = 'rank';
   const openPc = new Set(); // BuildWatch cards whose pros and cons are open
-  let pwGpu = '', pwOs = '', bwGpu = '', bwOs = '';
+  let pwGpu = '', pwOs = '', bwGpu = '', bwOs = '', wtGpu = '';
+  const selByView = { wt: null, pw: null, bw: null };
+  const detailTab = { wt: 'scores', pw: 'scores', bw: 'scores' };
+  let filtersOpen = false;
+  const mqDetailNarrow = window.matchMedia('(max-width: 860px)');
+  const isNarrowDetail = () => mqDetailNarrow.matches;
+  function openDetailOverlay() {
+    if (!isNarrowDetail() || !selByView[src]) return;
+    document.body.classList.add('detail-open');
+    $('#detail-panel').setAttribute('aria-hidden', 'false');
+  }
+  function closeDetailOverlay() {
+    if (!document.body.classList.contains('detail-open')) return;
+    document.body.classList.remove('detail-open');
+    if (isNarrowDetail()) $('#detail-panel').setAttribute('aria-hidden', 'true');
+    const row = $('#build-list .row-build.is-sel');
+    if (row) row.focus({ preventScroll: true });
+  }
+  function syncDetailLayout() {
+    if (isNarrowDetail()) {
+      if (!document.body.classList.contains('detail-open')) $('#detail-panel').setAttribute('aria-hidden', 'true');
+    } else {
+      document.body.classList.remove('detail-open');
+      $('#detail-panel').setAttribute('aria-hidden', 'false');
+    }
+  }
+  let shownPinged = false;
+  /** Frozen from the first payload of this webview session (before window-shown). */
+  let sinceAnchor = null;
   // PortWatch: runs on a brand or system when the site's labels say it works there.
   const runsOn = (b, name) => {
     const r = b.runsOn || {};
@@ -1178,7 +1208,8 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
       ? `<img class="e-avatar" src="https://github.com/${encodeURIComponent(owner)}.png?size=88" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;e-avatar&quot;>${initials}</span>'">`
       : `<span class="e-avatar">${initials}</span>`;
   };
-  const ghUrl = (b) => (REPO_RE.test(b.repo || '') ? `https://github.com/${b.repo}` : '');
+  const repoUrl = (b) => (REPO_RE.test(b.repo || '') ? `https://github.com/${b.repo}` : HOST_REPO_RE.test(b.repo || '') ? `https://${b.repo}` : '');
+  const ghUrl = repoUrl;
   const favBtn = (b) => `<button class="fav ${isFav(b.id) ? 'on' : ''}" type="button" data-fav="${esc(b.id)}" title="${esc(t(isFav(b.id) ? 'fav.remove' : 'fav.add'))}">${isFav(b.id) ? STAR : STAR_O}</button>`;
 
   const blockedBadge = (b) => {
@@ -1215,8 +1246,13 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     ? `<a class="gh-badge" href="https://github.com/${esc(b.repo)}" title="${esc(t('gh.open', b.repo))}">${GH_MARK}GitHub</a>`
     : '');
 
+  const repoBtn = (b) => {
+    const u = typeof b.releasesUrl === 'string' && b.releasesUrl.startsWith('https://') ? b.releasesUrl : '';
+    return u ? `<a class="gh-badge" href="${esc(u)}">${esc(t('bw.releases'))}</a>` : ghBadge(b);
+  };
+
   function commitLine(b) {
-    return commitInner(b).replace(/<\/div>$/, `${ghBadge(b)}</div>`);
+    return commitInner(b).replace(/<\/div>$/, `${repoBtn(b)}</div>`);
   }
 
   function commitInner(b) {
@@ -1248,53 +1284,484 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     const W = 96, H = 24;
     const path = pts.map((p, i) => `${i ? 'L' : 'M'}${(((p[0] - x0) / (x1 - x0 || 1)) * W).toFixed(1)},${(H - 2 - ((p[1] - lo) / span) * (H - 4)).toFixed(1)}`).join('');
     const d = ys[ys.length - 1] - ys[0];
-    return `<span class="spark ${d > 0 ? 'up' : d < 0 ? 'down' : ''}" title="${esc(t('spark.tip', pct(ys[0]), pct(ys[ys.length - 1]), clock(x0)))}"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><path d="${path}"/></svg><em>${d > 0 ? '+' : d < 0 ? '−' : '±'}${pct(Math.abs(d))}</em></span>`;
+    const delta = `${d > 0 ? '+' : d < 0 ? '−' : '±'}${pct(Math.abs(d))}`;
+    const dcls = d > 0 ? 'up' : d < 0 ? 'down' : '';
+    return `<span class="spark-wrap" title="${esc(t('spark.tip', pct(ys[0]), pct(ys[ys.length - 1]), clock(x0)))}"><span class="spark-box"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><path d="${path}"/></svg><span class="spark-base" aria-hidden="true"></span></span><span class="spark-delta ${dcls}">${delta}</span></span>`;
   }
 
-  function card(b) {
+  function pwListTagSlots(b) {
+    const slots = [];
+    const mv = moveOnly(b);
+    if (mv) slots.push(mv);
+    const rel = relTag(b);
+    if (rel) slots.push(rel);
+    if (slots.length < 2 && b.rt) slots.push(`<span class="tag tag-rt">RT ${b.rt === 'on' ? 'ON' : 'OFF'}</span>`);
+    if (slots.length < 2 && b.repoBlocked) slots.push(blockedBadge(b));
+    if (slots.length < 2) {
+      const r = b.runsOn || {};
+      const gpu = (r.gpus || []).find((c) => c.works);
+      if (gpu) {
+        const cls = gpu.name === 'AMD' ? 'tag-amd' : gpu.name === 'NVIDIA' ? 'tag-nv' : '';
+        slots.push(`<span class="tag ${cls}">${esc(gpu.name)}</span>`);
+      }
+    }
+    return slots.slice(0, 2);
+  }
+
+  function renderPwListRow(b) {
     const L = b.lab || {};
     const url = ghUrl(b);
+    const tags = pwListTagSlots(b).join('');
+    const nm = url ? `<a href="${esc(url)}">${esc(b.name)}</a>` : esc(b.name);
+    return `<li class="row-build hud${b.rank <= 3 ? ' is-top' : ''}${selByView.pw === b.id ? ' is-sel' : ''}" data-id="${esc(b.id)}" role="button" tabindex="0">
+      <span class="rk">${String(b.rank || '—').padStart(2, '0')}</span>
+      <div class="row-main"><div class="nm">${nm} ${favBtn(b)}</div><div class="repo">${esc(b.repo || '')}</div>${tags ? `<div class="row-tags">${tags}</div>` : ''}</div>
+      <span class="sc">${pct(L.score)}%</span></li>`;
+  }
+
+  function renderPwDetail(b, tab) {
+    const active = tab || detailTab.pw;
+    const tabs = ['scores', 'metrics', 'pc', 'plus'];
+    const tabBar = `<div class="detail-tabs">${tabs.map((id) => `<button type="button"${active === id ? ' class="is-on"' : ''} data-tab="${id}">${esc(t('detail.tab.' + (id === 'pc' ? 'pc' : id)))}</button>`).join('')}</div>`;
+    const L = b.lab || {};
     const g = b.gta || {};
-    const tags = [
-      relTag(b),
-      b.rt && `<span class="tag tag-rt">RT ${b.rt === 'on' ? 'ON' : 'OFF'}</span>`,
-      runsOnTags(b),
-      `<span class="tag">${esc(t('tag.testers', fmt(b.testers || 0)))}</span>`,
-      g.fps != null && `<span class="tag">${pct(g.fps)} FPS</span>`,
-      g.render != null && `<span class="tag opt">${esc(t('tag.render', Math.round(g.render * 100)))}</span>`,
-      g.vramGb != null && `<span class="tag opt">${esc(t('tag.vram', pct(g.vramGb)))}</span>`,
-      b.worksShare && `<span class="tag opt">${esc(t('tag.works', Math.round(b.worksShare * 100)))}</span>`,
-      b.crashesPerHour != null && `<span class="tag opt">${esc(t('tag.crash', pct(b.crashesPerHour)))}</span>`,
-    ].filter(Boolean).join('');
-    return `
-    <li class="effort hud ${b.rank <= 3 ? 'is-top' : ''} ${isFav(b.id) ? 'is-fav' : ''}" data-id="${esc(b.id)}">
-      <div class="e-rank">${String(b.rank).padStart(2, '0')}</div>
-      <div class="e-main">
-        <div class="e-top">
-          ${avatar(b)}
-          <div class="e-title">
-            <h3>${url ? `<a href="${esc(url)}">${esc(b.name)}</a>` : esc(b.name)} ${favBtn(b)} ${moveBadge(b)}</h3>
-            ${url ? `<p class="e-by">${esc(b.repo)}</p>` : ''}
-          </div>
-          <div class="e-score"><b>${pct(L.score)}<span>%</span></b>${L.reached ? `<small>${esc(stepLabel(L.reached))}</small>` : ''}${spark(b.hist)}</div>
-        </div>
-        <div class="tags">${tags}</div>
-        <div class="bar">
-          <div class="bar-track"><div class="bar-fill" data-w="${L.score}"></div><div class="bar-ticks">${ticksHtml}</div></div>
-          ${b.short ? '' : ladder(b)}
-        </div>
-        ${commitLine(b)}
-      </div>
-    </li>`;
+    const url = ghUrl(b);
+    const head = `<div class="detail-head">${avatar(b)}<div class="e-title"><h3>${url ? `<a href="${esc(url)}">${esc(b.name)}</a>` : esc(b.name)} ${favBtn(b)} ${blockedBadge(b)}</h3><p class="e-by">${esc(b.repo || '')}</p></div></div>`;
+    let body = '';
+    if (active === 'scores') {
+      body = `<p class="big" style="font-size:42px;margin:0 0 8px">${pct(L.score)}<small style="font-size:.45em;color:var(--muted)">%</small></p>
+        ${L.reached ? `<p>${esc(stepLabel(L.reached))}</p>` : ''}
+        <p>${spark(b.hist)}</p>
+        <div class="bar"><div class="bar-track lg"><div class="bar-fill" data-w="${L.score}"></div><div class="bar-ticks">${ticksHtml}</div></div></div>`;
+    } else if (active === 'metrics') {
+      const tags = [
+        b.rt && `<span class="tag tag-rt">RT ${b.rt === 'on' ? 'ON' : 'OFF'}</span>`,
+        `<span class="tag">${esc(t('tag.testers', fmt(b.testers || 0)))}</span>`,
+        g.fps != null && `<span class="tag">${pct(g.fps)} FPS</span>`,
+        g.render != null && `<span class="tag opt">${esc(t('tag.render', Math.round(g.render * 100)))}</span>`,
+        g.vramGb != null && `<span class="tag opt">${esc(t('tag.vram', pct(g.vramGb)))}</span>`,
+        b.worksShare && `<span class="tag opt">${esc(t('tag.works', Math.round(b.worksShare * 100)))}</span>`,
+        b.crashesPerHour != null && `<span class="tag opt">${esc(t('tag.crash', pct(b.crashesPerHour)))}</span>`,
+      ].filter(Boolean).join('');
+      body = `<div class="tags" style="margin-bottom:12px">${tags}</div>${b.short ? '' : ladder(b)}`;
+    } else if (active === 'pc') {
+      body = `<div class="tags">${runsOnTags(b)}</div>`;
+    } else {
+      body = `<div class="tags">${relTag(b)}</div>${commitLine(b)}${data?.reference ? `<p class="sub" style="margin-top:12px">${esc(t('ref', data.reference))}</p>` : ''}`;
+    }
+    return `${head}${tabBar}<div class="detail-section" data-detail-tab="${active}">${body}</div>`;
+  }
+
+  function renderWaiting() {
+    if (!data || src !== 'pw') return;
+    const waiting = (data.waiting || []).filter(pwFilter);
+    $('#waiting').innerHTML = waiting.length
+      ? waiting.map((b) => `<li class="hud"><b>${ghUrl(b) ? `<a href="${esc(ghUrl(b))}">${esc(b.name || b.id)}</a>` : esc(b.name || b.id)} ${favBtn(b)}</b>
+          <div class="meter"><i style="width:${Math.min(100, (b.testers || 0) / 25 * 100)}%"></i></div>
+          <span>${esc(t('waiting.count', fmt(b.testers || 0)))}</span>
+          <span>${b.commit ? `${t('commit.last', esc(ago(b.commit.date)))}${b.commit.message ? ` · ${esc(b.commit.message)}` : ''}` : esc(t(b.repo ? 'commit.unknown' : 'commit.noRepo'))}</span></li>`).join('')
+      : `<li class="empty">${esc(t('waiting.empty'))}</li>`;
   }
 
   const fill = (el, w) => requestAnimationFrame(() => { el.style.clipPath = `inset(0 ${100 - Math.max(0, Math.min(100, w))}% 0 0)`; });
 
+  function buildScore(b, activeSrc) {
+    if (activeSrc === 'wt') return b.score;
+    if (activeSrc === 'pw') return b.lab?.score;
+    return b.score;
+  }
+
+  function formatSinceLine(b, activeSrc, sinceSec) {
+    let rankDelta = 0;
+    let scoreDelta = 0;
+    const m = b.move;
+    const isNew = !!(m && m.at >= sinceSec && m.prevRank == null);
+    if (m && m.at >= sinceSec) {
+      if (m.prevRank != null && b.rank != null) rankDelta = m.prevRank - b.rank;
+      const cur = buildScore(b, activeSrc);
+      if (m.prevScore != null && cur != null) scoreDelta = cur - m.prevScore;
+    }
+    if (Array.isArray(b.hist) && b.hist.length >= 2) {
+      let atThen = b.hist[0][1];
+      for (const p of b.hist) {
+        if (p[0] <= sinceSec) atThen = p[1];
+        else break;
+      }
+      const nowSc = b.hist[b.hist.length - 1][1];
+      if (!m || m.at < sinceSec) scoreDelta = nowSc - atThen;
+    }
+    const parts = [];
+    if (isNew) parts.push(t('move.new'));
+    else if (rankDelta) parts.push(`${rankDelta > 0 ? '▲' : '▼'}${Math.abs(rankDelta)}`);
+    if (Math.abs(scoreDelta) >= 0.05) {
+      const sign = scoreDelta > 0 ? '+' : '−';
+      const v = sign + pct(Math.abs(scoreDelta));
+      parts.push(activeSrc === 'wt' ? t('since.deltaPt', v) : t('since.deltaPct', v));
+    }
+    const commitSince = b.commit && ms(b.commit.date) / 1000 >= sinceSec;
+    const rel = b.release;
+    const relSince = rel && rel.date && ms(rel.date) / 1000 >= sinceSec;
+    if (commitSince) parts.push(t('since.commit'));
+    if (relSince) {
+      const title = String(rel.title || '').trim();
+      const short = title.length > 24 ? title.slice(0, 23) + '…' : title;
+      parts.push(t('since.release', short || '…'));
+    }
+    if (!parts.length) return null;
+    const mag = Math.abs(rankDelta) * 1000 + Math.abs(scoreDelta) + (isNew ? 500 : 0) + (commitSince ? 10 : 0) + (relSince ? 10 : 0);
+    return { text: parts.join(' · '), mag };
+  }
+
+  function sinceNetLines(opts) {
+    const { src: activeSrc, lastAt, nowMs, builds, isFav } = opts;
+    const nowSec = nowMs / 1000;
+    const sinceSec = lastAt > 0 ? lastAt : nowSec - 86400;
+    let partial = false;
+    for (const b of builds) {
+      const h = b.hist;
+      if (Array.isArray(h) && h.length && h[0][0] > sinceSec) partial = true;
+    }
+    const rows = [];
+    for (const b of builds) {
+      if (!b?.id) continue;
+      const line = formatSinceLine(b, activeSrc, sinceSec);
+      if (!line) continue;
+      rows.push({ id: b.id, name: b.name || b.id, text: line.text, mag: line.mag, fav: isFav(b.id) });
+    }
+    rows.sort((a, b) => (Number(b.fav) - Number(a.fav)) || (b.mag - a.mag));
+    return { lines: rows.slice(0, 5).map((r) => `<b>${esc(r.name)}</b> ${esc(r.text)}`), partial };
+  }
+
+  function filterSummaryText(activeSrc, state) {
+    const parts = [state.view === 'fav' ? t('view.fav') : t('view.all')];
+    parts.push(state.sort === 'commit' ? t('sort.commit') : t('sort.rank'));
+    if (activeSrc === 'wt' && state.wtGpu) parts.push(state.wtGpu === 'nvidia' ? t('f.nvidia') : t('f.amd'));
+    if (activeSrc === 'pw') {
+      if (state.pwGpu) parts.push(state.pwGpu);
+      if (state.pwOs) parts.push(state.pwOs);
+    }
+    if (activeSrc === 'bw') {
+      if (state.bwTab === 'low') parts.push(t('bw.tab.low'));
+      if (state.bwGpu) parts.push(state.bwGpu.toUpperCase());
+      if (state.bwOs) parts.push(state.bwOs === 'linux' ? 'Linux' : 'Windows');
+    }
+    return parts.join(' · ');
+  }
+
+  function applyWtVendorFilter(rows, brand) {
+    if (!brand) return rows;
+    const want = String(brand).toLowerCase();
+    return rows.filter((b) => (b.vendors || []).some((v) => String(v).toLowerCase() === want));
+  }
+
+  function filteredBuildsForShell() {
+    if (!data) return [];
+    const d = data;
+    if (src === 'wt') {
+      let rows = applyWtVendorFilter([...(d.wt?.ranked || [])], wtGpu);
+      if (wtView === 'fav') rows = rows.filter((b) => isFav(b.id));
+      if (wtSort === 'commit') rows.sort((a, b) => (ms(b.commit?.date) || 0) - (ms(a.commit?.date) || 0));
+      return rows;
+    }
+    if (src === 'pw') {
+      let list = (d.ranked || []).filter(pwFilter);
+      if (view === 'fav') list = list.filter((b) => isFav(b.id));
+      if (sort === 'commit') list.sort((a, b) => (ms(b.commit?.date) || 0) - (ms(a.commit?.date) || 0));
+      return list;
+    }
+    const B = d.bw || {};
+    let rows = (B.ranked || []).map((p) => ({ ...p, rank: p.rank, score: p.score }));
+    const bwVendors = (p) => (Array.isArray(p.vendor) ? p.vendor : p.vendor ? [p.vendor] : []);
+    if (bwGpu) rows = rows.filter((p) => bwVendors(p).includes(bwGpu));
+    if (bwOs) rows = rows.filter((p) => (p.os || 'windows') === bwOs);
+    if (bwTab === 'low') rows = rows.filter((p) => p.lowEnd).sort((a, b) => a.lowEnd.place - b.lowEnd.place).map((p) => ({ ...p, rank: p.lowEnd.place, score: p.lowEnd.score }));
+    if (bwView === 'fav') rows = rows.filter((p) => isFav(p.id));
+    if (bwSort === 'commit') rows.sort((a, b) => (ms(b.commit?.date) || 0) - (ms(a.commit?.date) || 0));
+    return rows;
+  }
+
+  function wtListTagSlots(b) {
+    const slots = [];
+    const mv = moveOnly(b);
+    if (mv) slots.push(mv);
+    if (relTag) { const rel = relTag(b); if (rel) slots.push(rel); }
+    if (slots.length < 2 && b.conf != null) slots.push(confTag(b.conf));
+    if (slots.length < 2 && (b.vendors || []).length) slots.push(bwVendorTag(String(b.vendors[0]).toLowerCase()));
+    if (slots.length < 2 && b.unavailable && !b.repoBlocked) {
+      slots.push(`<span class="tag tag-blocked" title="${esc(t('wt.unavail.' + b.unavailable))}">${esc(t('wt.unavailBadge.' + b.unavailable))}</span>`);
+    }
+    return slots.slice(0, 2);
+  }
+
+  function renderWtListRow(b) {
+    const url = ghUrl(b);
+    const tags = wtListTagSlots(b).join('');
+    const nm = url ? `<a href="${esc(url)}">${esc(b.name)}</a>` : esc(b.name);
+    return `<li class="row-build hud${b.rank <= 3 && !b.unavailable ? ' is-top' : ''}${b.unavailable ? ' is-unavail' : ''}${selByView.wt === b.id ? ' is-sel' : ''}" data-id="${esc(b.id)}" role="button" tabindex="0">
+      <span class="rk">${String(b.rank || '—').padStart(2, '0')}</span>
+      <div class="row-main"><div class="nm">${nm} ${favBtn(b)}</div><div class="repo">${esc(b.repo || '')}</div>${tags ? `<div class="row-tags">${tags}</div>` : ''}</div>
+      <span class="sc">${pct(b.score)}</span></li>`;
+  }
+
+  function wtMethodHtml() {
+    return `<div class="detail-method"><h4>${esc(t('wt.method.title'))}</h4>
+      <p>${esc(t('wt.method.intro'))}</p>
+      <p><code>Watcher = 30·P + 70·P·(0.35·F + 0.30·S + 0.25·G + 0.10·H)</code></p>
+      <ul><li>${esc(t('wt.method.p'))}</li><li>${esc(t('wt.method.f'))}</li><li>${esc(t('wt.method.s'))}</li>
+      <li>${esc(t('wt.method.g'))}</li><li>${esc(t('wt.method.h'))}</li><li>${esc(t('wt.method.weights'))}</li><li>${esc(t('wt.method.tiers'))}</li></ul></div>`;
+  }
+
+  function renderWtDetail(b, tab) {
+    const active = tab || detailTab.wt;
+    const tabs = ['scores', 'metrics', 'pc', 'plus'];
+    const tabBar = `<div class="detail-tabs">${tabs.map((id) => `<button type="button"${active === id ? ' class="is-on"' : ''} data-tab="${id}">${esc(t('detail.tab.' + (id === 'pc' ? 'pc' : id)))}</button>`).join('')}</div>`;
+    const url = ghUrl(b);
+    const head = `<div class="detail-head">${avatar(b)}<div class="e-title"><h3>${url ? `<a href="${esc(url)}">${esc(b.name)}</a>` : esc(b.name)} ${favBtn(b)} ${b.unavailable && !b.repoBlocked ? `<span class="tag tag-blocked" title="${esc(t('wt.unavail.' + b.unavailable))}">${esc(t('wt.unavailBadge.' + b.unavailable))}</span>` : ''}</h3><p class="e-by">${esc(b.repo || '')}</p></div></div>`;
+    let body = '';
+    if (active === 'scores') {
+      body = `<p class="big" style="font-size:42px;margin:0 0 8px">${pct(b.score)}<small style="font-size:.45em;color:var(--muted)">/100</small></p>
+        <p>${confTag(b.conf)} ${spark(b.hist)}</p>
+        <div class="tags" style="margin-top:10px">${srcTags(b)}</div>
+        <div class="bar"><div class="bar-track lg"><div class="bar-fill" data-w="${b.score}"></div></div></div>`;
+    } else if (active === 'metrics') {
+      const m = b.m || {};
+      const meas = [['p', m.p], ['f', m.f], ['s', m.s], ['g', m.g], ['h', m.h]].map(([k, v]) => v == null
+        ? `<div>${esc(t('wt.m.' + k))}<span>—</span><i></i></div>`
+        : `<div>${esc(t('wt.m.' + k))}<span>${Math.round(v * 100)}</span><i><b style="width:${Math.round(v * 100)}%"></b></i></div>`).join('');
+      const ti = b.tiers || {};
+      const tiers = `<div class="tiers"><span>${esc(t('wt.tiers.low'))} ${ti.testedLow ? `<b>${pct(ti.low)}</b>` : `<span class="nt">${esc(t('wt.tiers.nt'))}</span>`}</span>`
+        + `<span>${esc(t('wt.tiers.mid'))} <b>${pct(ti.mid)}</b></span><span>${esc(t('wt.tiers.high'))} <b>${pct(ti.high)}</b></span></div>`;
+      body = `<div class="meas">${meas}</div>${tiers}${b.vram != null ? `<p style="margin-top:10px"><span class="tag">${esc(t('tag.vram', pct(b.vram)))}</span></p>` : ''}`;
+    } else if (active === 'pc') {
+      const ti = b.tiers || {};
+      const vendorTags = (b.vendors || []).map((v) => bwVendorTag(v.toLowerCase())).join('');
+      body = `<div class="tiers"><span>${esc(t('wt.tiers.low'))} ${ti.testedLow ? `<b>${pct(ti.low)}</b>` : `<span class="nt">${esc(t('wt.tiers.nt'))}</span>`}</span>`
+        + `<span>${esc(t('wt.tiers.mid'))} <b>${pct(ti.mid)}</b></span><span>${esc(t('wt.tiers.high'))} <b>${pct(ti.high)}</b></span></div>`
+        + `<div class="tags" style="margin-top:12px">${vendorTags}</div>`;
+    } else {
+      body = `<div class="tags">${relTag(b)}${blockedBadge(b)}</div>${commitLine(b)}${wtMethodHtml()}`;
+    }
+    return `${head}${tabBar}<div class="detail-section" data-detail-tab="${active}">${body}</div>`;
+  }
+
+  function selectBuild(id, opts = {}) {
+    if (!id) return;
+    selByView[src] = id;
+    renderShellList();
+    if (isNarrowDetail()) {
+      if (opts.openOverlay) openDetailOverlay();
+    } else syncDetailLayout();
+  }
+
+  function renderDetailShell() {
+    const b = filteredBuildsForShell().find((x) => x.id === selByView[src]);
+    const panel = $('#detail-panel-inner');
+    if (!b) {
+      panel.innerHTML = `<p class="empty-hint">${esc(t('detail.pick'))}</p>`;
+      return;
+    }
+    if (src === 'wt') {
+      panel.innerHTML = renderWtDetail(b, detailTab.wt);
+    } else if (src === 'pw') {
+      panel.innerHTML = renderPwDetail(b, detailTab.pw);
+    } else {
+      panel.innerHTML = renderBwDetail(b, detailTab.bw);
+    }
+    panel.querySelectorAll('.bar-fill[data-w]').forEach((el) => fill(el, +el.dataset.w));
+  }
+
+  function renderShellList() {
+    const builds = filteredBuildsForShell();
+    const emptyKey = src === 'wt' && wtView === 'fav' ? 'fav.none' : src === 'wt' && wtGpu ? 'f.empty'
+      : src === 'pw' && view === 'fav' ? 'fav.none' : src === 'pw' && (pwGpu || pwOs) ? 'f.empty'
+      : src === 'bw' && bwView === 'fav' ? 'fav.none' : src === 'bw' && (bwGpu || bwOs) ? 'f.empty' : (src === 'bw' ? 'bw.empty' : 'race.empty');
+    if (!selByView[src] || !builds.some((b) => b.id === selByView[src])) {
+      selByView[src] = builds[0]?.id || null;
+    }
+    if (src === 'wt') {
+      const firstOut = wtSort === 'rank' ? builds.findIndex((b) => b.unavailable) : -1;
+      let html = '';
+      builds.forEach((b, i) => {
+        if (i === firstOut) html += `<li class="unavail-sep">${esc(t('wt.unavailSep'))}</li>`;
+        html += renderWtListRow(b);
+      });
+      setInnerIfChanged($('#build-list'), builds.length ? html : `<li class="empty">${esc(t(emptyKey))}</li>`);
+      $$('#build-list .row-build').forEach((row) => {
+        const b = builds.find((x) => x.id === row.dataset.id);
+        if (!b) return;
+        const prev = seen.get(b.id);
+        if (prev != null && prev !== b.score) row.classList.add('flash');
+        seen.set(b.id, b.score);
+      });
+    } else if (src === 'pw') {
+      setInnerIfChanged($('#build-list'), builds.length
+        ? builds.map(renderPwListRow).join('')
+        : `<li class="empty">${esc(t(emptyKey))}</li>`);
+      $$('#build-list .row-build').forEach((row) => {
+        const b = builds.find((x) => x.id === row.dataset.id);
+        if (!b) return;
+        const sc = b.lab?.score;
+        const prev = seen.get(b.id);
+        if (prev != null && prev !== sc) row.classList.add('flash');
+        seen.set(b.id, sc);
+      });
+    } else {
+      setInnerIfChanged($('#build-list'), builds.length
+        ? builds.map(renderBwListRow).join('')
+        : `<li class="empty">${esc(t(emptyKey))}</li>`);
+      $$('#build-list .row-build').forEach((row) => {
+        const b = builds.find((x) => x.id === row.dataset.id);
+        if (!b) return;
+        const prev = seen.get(b.id);
+        if (prev != null && prev !== b.score) row.classList.add('flash');
+        seen.set(b.id, b.score);
+      });
+    }
+    renderDetailShell();
+  }
+
+  function renderSinceBlock() {
+    const builds = filteredBuildsForShell();
+    const lastAt = sinceAnchor != null ? sinceAnchor : (data?.config?.last_window_at || 0);
+    const { lines, partial } = sinceNetLines({
+      src,
+      lastAt,
+      nowMs: Date.now(),
+      builds,
+      events: data?.events || [],
+      isFav,
+    });
+    $('#since-lines').innerHTML = lines.length ? lines.map((l) => `<li>${l}</li>`).join('') : `<li class="empty">${esc(t('log.empty'))}</li>`;
+    $('#since-partial').hidden = !partial;
+  }
+
+  function leaderBuildForShell() {
+    const builds = filteredBuildsForShell();
+    if (!builds.length) return null;
+    let pool = builds;
+    if (src === 'wt') {
+      const avail = builds.filter((b) => !b.unavailable);
+      if (avail.length) pool = avail;
+    }
+    return pool.reduce((best, b) => {
+      const r = b.rank ?? 9999;
+      if (!best) return b;
+      return r < (best.rank ?? 9999) ? b : best;
+    }, null);
+  }
+
+  function renderLeaderLine() {
+    const leader = leaderBuildForShell();
+    const nameBtn = $('#leader-line-name');
+    nameBtn.textContent = leader ? leader.name : t('noData');
+    nameBtn.title = leader?.repo || '';
+    if (leader) {
+      const sc = src === 'wt' ? `${pct(leader.score)}/100` : `${pct((leader.lab || {}).score ?? leader.score ?? 0)}%`;
+      $('#leader-line-score').textContent = sc;
+      nameBtn.onclick = () => selectBuild(leader.id, { openOverlay: true });
+    } else {
+      $('#leader-line-score').textContent = '—';
+      nameBtn.onclick = null;
+    }
+  }
+
+  function toggleFiltersPanel(force) {
+    filtersOpen = force != null ? !!force : !filtersOpen;
+    $('#filters-panel').hidden = !filtersOpen;
+  }
+
+  function renderShell() {
+    $('#wt-recs-shell').hidden = src !== 'wt';
+    $('#fp-wt').hidden = src !== 'wt';
+    $('#fp-pw').hidden = src !== 'pw';
+    $('#fp-bw').hidden = src !== 'bw';
+    const state = {
+      view: src === 'wt' ? wtView : src === 'pw' ? view : bwView,
+      sort: src === 'wt' ? wtSort : src === 'pw' ? sort : bwSort,
+      wtGpu,
+      pwGpu,
+      pwOs,
+      bwTab,
+      bwGpu,
+      bwOs,
+    };
+    $('#filters-summary').textContent = filterSummaryText(src, state);
+    renderSinceBlock();
+    renderLeaderLine();
+    renderShellList();
+    $('#waiting-section').hidden = src !== 'pw' || !(data?.config?.show_waiting);
+    if (src === 'pw') renderWaiting();
+    syncDetailLayout();
+  }
+
   function applyDisplay(c) {
     document.body.classList.toggle('no-glow', !c.glow);
     document.body.classList.toggle('no-anim', !c.animations);
-    document.body.classList.toggle('compact', !!c.compact);
-    $('#waiting-section').hidden = !c.show_waiting;
+  }
+
+  function computeCurSite(d) {
+    const cfg = d.config || {};
+    const B = d.bw || { ranked: [] };
+    const pwCur = { fault: d.fault, error: d.error, okAt: d.okAt, checkedAt: d.checkedAt, empty: !d.ranked.length && !d.waiting.length, host: 'portwatch-vi.xyz' };
+    const bwCur = { fault: B.fault, error: B.error, okAt: B.okAt, checkedAt: B.checkedAt, empty: !(B.ranked || []).length, host: 'buildwatch.online' };
+    const live = [cfg.pw_enabled !== false && pwCur, cfg.bw_enabled !== false && bwCur].filter(Boolean);
+    const cur = src === 'bw' ? bwCur : src === 'pw' ? pwCur : {
+      fault: live.every((c) => c.fault) ? live[0].fault : null,
+      error: live.every((c) => c.error) ? live[0].error : null,
+      okAt: Math.max(...live.map((c) => c.okAt || 0)),
+      checkedAt: Math.max(...live.map((c) => c.checkedAt || 0)),
+      empty: !((d.wt || {}).ranked || []).length,
+      host: live.map((c) => c.host).join(' / '),
+    };
+    const fatal = cur.fault
+      ? { title: t('fatal.data'), msg: msg(cur.fault.msg || cur.fault), since: cur.fault.since, hint: t('fatal.dataHint') }
+      : cur.empty && cur.error && !d.busy
+        ? { title: t('fatal.net', cur.host), msg: msg(cur.error), hint: t('fatal.netHint') }
+        : null;
+    return { cur, fatal };
+  }
+
+  function statusHtml(d, cur) {
+    if (d.busy) return `<span class="live"></span>${esc(t('st.checking'))}`;
+    if (cur.fault) return `<span class="live bad"></span><span class="status-main">${esc(t('st.fault'))}</span><span class="status-extra"><br>${esc(t('st.nextTry', hhmm(d.nextAt)))}</span>`;
+    if (cur.error) return `<span class="live bad"></span><span class="status-main">${esc(t('st.offline'))}</span><span class="status-extra"><br>${esc(t('st.nextTry', hhmm(d.nextAt)))}</span>`;
+    return `<span class="live"></span><span class="status-main">${t('st.checked', esc(ago(cur.checkedAt)))}</span><span class="status-extra"><br>${esc(t('st.next', hhmm(d.nextAt)))}${d.githubNextAt ? ` · GitHub ${esc(hhmm(d.githubNextAt))}` : ''}</span>`;
+  }
+
+  function alertsHtml(d, cur, fatal) {
+    const blocked = d.config?.notify && d.toastsBlocked;
+    return (blocked
+      ? `<div class="alert warn"><span>${esc(t(d.toastsBlocked === 'app' ? 'alert.notifApp' : 'alert.notifAll'))}</span><button class="btn" type="button" data-act="open-notif-settings">${esc(t('alert.openWin'))}</button></div>`
+      : '')
+      + (cur.error && !fatal ? `<div class="alert stale">${esc(t('alert.offline', msg(cur.error), clock(cur.okAt), ago(cur.okAt), hhmm(d.nextAt)))}</div>` : '')
+      + [src === 'pw' && d.warning, d.githubError].filter(Boolean).map((m) => `<div class="alert">${esc(msg(m))}</div>`).join('');
+  }
+
+  function logHtml(d) {
+    const events = d.events.filter((e) => src === 'wt' || !e.src || e.src === src);
+    return events.length
+      ? events.map((e) => `<li><time title="${esc(clock(e.t))}">${esc(ago(e.t))}</time><span class="k k-${esc(e.kind)}">${esc(I18N.en['kind.' + e.kind] ? t('kind.' + e.kind) : e.kind)}</span><span>${esc(msg(e))}</span></li>`).join('')
+      : `<li class="empty">${esc(t('log.empty'))}</li>`;
+  }
+
+  function tickRelativeTimes() {
+    if (!data || document.hidden) return;
+    const d = data;
+    const { cur, fatal } = computeCurSite(d);
+    setInnerIfChanged($('#status'), statusHtml(d, cur));
+    setInnerIfChanged($('#alerts'), alertsHtml(d, cur, fatal));
+    setInnerIfChanged($('#log'), logHtml(d));
+    if (fatal) {
+      const sinceTxt = [
+        fatal.since && t('fatal.since', ago(fatal.since), clock(fatal.since)),
+        d.nextAt && t('fatal.next', hhmm(d.nextAt)),
+      ].filter(Boolean).join(' ');
+      const el = $('#fatal-since');
+      if (el.textContent !== sinceTxt) el.textContent = sinceTxt;
+    }
+    renderSinceBlock();
+    renderReleaseAlerts(d);
+    renderUnavail(d);
   }
 
   function render() {
@@ -1305,18 +1772,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     const cfg = d.config || {};
     if (!src) src = cfg.view || 'wt';
     if ((src === 'pw' && cfg.pw_enabled === false) || (src === 'bw' && cfg.bw_enabled === false)) src = 'wt';
-    const B = d.bw || { ranked: [] };
-    // The site shown decides the status line, the error screen and the offline notice.
-    const pwCur = { fault: d.fault, error: d.error, okAt: d.okAt, checkedAt: d.checkedAt, empty: !d.ranked.length && !d.waiting.length, host: 'portwatch-vi.xyz' };
-    const bwCur = { fault: B.fault, error: B.error, okAt: B.okAt, checkedAt: B.checkedAt, empty: !(B.ranked || []).length, host: 'buildwatch.online' };
-    // The Watcher view only fails when every followed site does.
-    const live = [cfg.pw_enabled !== false && pwCur, cfg.bw_enabled !== false && bwCur].filter(Boolean);
-    const cur = src === 'bw' ? bwCur : src === 'pw' ? pwCur : {
-      fault: live.every((c) => c.fault) ? live[0].fault : null,
-      error: live.every((c) => c.error) ? live[0].error : null,
-      okAt: Math.max(...live.map((c) => c.okAt || 0)), checkedAt: Math.max(...live.map((c) => c.checkedAt || 0)),
-      empty: !((d.wt || {}).ranked || []).length, host: live.map((c) => c.host).join(' / '),
-    };
+    const { cur, fatal } = computeCurSite(d);
     $('[data-src="pw"]').hidden = cfg.pw_enabled === false;
     $('[data-src="bw"]').hidden = cfg.bw_enabled === false;
     $$('#src-switch button').forEach((b) => b.classList.toggle('is-on', b.dataset.src === src));
@@ -1328,41 +1784,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     $('#footer-text').textContent = t(src === 'bw' ? 'bw.footer' : src === 'wt' ? 'wt.footer' : 'footer');
     document.body.classList.toggle('busy', !!d.busy);
     $('#refresh').disabled = !!d.busy;
-    $('#status').innerHTML = d.busy
-      ? `<span class="live"></span>${esc(t('st.checking'))}`
-      : cur.fault
-        ? `<span class="live bad"></span>${esc(t('st.fault'))}<br>${esc(t('st.nextTry', hhmm(d.nextAt)))}`
-      : cur.error
-        ? `<span class="live bad"></span>${esc(t('st.offline'))}<br>${esc(t('st.nextTry', hhmm(d.nextAt)))}`
-      : `<span class="live"></span>${t('st.checked', esc(ago(cur.checkedAt)))}<br>${esc(t('st.next', hhmm(d.nextAt)))}${d.githubNextAt ? ` · GitHub ${esc(hhmm(d.githubNextAt))}` : ''}`;
-
-    // PortWatch view: only built while it is shown.
-    if (src === 'pw') {
-    const leader = d.ranked[0];
-    $('#leader-name').textContent = leader ? leader.name : t('noData');
-    $('#leader-by').textContent = leader?.repo || '';
-    $('#leader-score').innerHTML = leader ? `${pct(leader.lab.score)}<small>%</small>` : '—';
-    $('#hero-meta').innerHTML = leader
-      ? `<b>${esc(stepLabel(leader.lab.reached || ''))}</b> · ${esc(t('testers', fmt(leader.testers)))}${leader.gta?.fps != null ? ` · ${pct(leader.gta.fps)} FPS` : ''}<br>${esc(t('ref', d.reference || '—'))}`
-      : '';
-    $('#hero-ticks').innerHTML = ticksHtml;
-    fill($('#hero-fill'), leader ? leader.lab.score : 0);
-
-    const lastCommit = [...d.ranked, ...d.waiting].map((b) => b.commit).filter(Boolean).sort((a, b) => ms(b.date) - ms(a.date))[0];
-    $('#stats').innerHTML = [
-      ['stat.lab', d.communityUpdated ? ago(d.communityUpdated) : '—', d.communityUpdated],
-      ['stat.tracker', d.trackerUpdated ? ago(d.trackerUpdated) : '—', d.trackerUpdated],
-      ['stat.commit', lastCommit ? ago(lastCommit.date) : '—', lastCommit && lastCommit.date],
-      ['stat.testers', d.totals ? `${fmt(d.totals.testers)} / ${fmt(d.totals.reports)}` : '—'],
-    ].map(([k, v, ts]) => `<div class="stat"${ts ? ` title="${esc(clock(ts))}"` : ''}><span>${esc(t(k))}</span><b>${esc(v)}</b></div>`).join('');
-
-    }
-    // Blocking error: the data can no longer be read, or there is nothing to show at all.
-    const fatal = cur.fault
-      ? { title: t('fatal.data'), msg: msg(cur.fault.msg || cur.fault), since: cur.fault.since, hint: t('fatal.dataHint') }
-      : cur.empty && cur.error && !d.busy
-        ? { title: t('fatal.net', cur.host), msg: msg(cur.error), hint: t('fatal.netHint') }
-        : null;
+    setInnerIfChanged($('#status'), statusHtml(d, cur));
     document.body.classList.toggle('fatal', !!fatal);
     $('#fatal').hidden = !fatal;
     if (fatal) {
@@ -1374,35 +1796,11 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
         d.nextAt && t('fatal.next', hhmm(d.nextAt)),
       ].filter(Boolean).join(' ');
     }
-    const blocked = d.config?.notify && d.toastsBlocked;
-    $('#alerts').innerHTML = (blocked
-      ? `<div class="alert warn"><span>${esc(t(d.toastsBlocked === 'app' ? 'alert.notifApp' : 'alert.notifAll'))}</span><button class="btn" type="button" data-act="open-notif-settings">${esc(t('alert.openWin'))}</button></div>`
-      : '')
-      + (cur.error && !fatal ? `<div class="alert stale">${esc(t('alert.offline', msg(cur.error), clock(cur.okAt), ago(cur.okAt), hhmm(d.nextAt)))}</div>` : '')
-      + [src === 'pw' && d.warning, d.githubError].filter(Boolean).map((m) => `<div class="alert">${esc(msg(m))}</div>`).join('');
+    setInnerIfChanged($('#alerts'), alertsHtml(d, cur, fatal));
     $('#about-version').textContent = d.version ? t('version', d.version) : '';
-
-    if (src === 'pw') {
-    let list = d.ranked.filter(pwFilter);
-    if (view === 'fav') list = list.filter((b) => isFav(b.id));
-    if (sort === 'commit') list.sort((a, b) => (ms(b.commit?.date) || 0) - (ms(a.commit?.date) || 0));
-    $('#race').innerHTML = list.length ? list.map(card).join('') : `<li class="empty">${esc(t(view === 'fav' ? 'fav.none' : (pwGpu || pwOs) ? 'f.empty' : 'race.empty'))}</li>`;
-    $$('#race .effort').forEach((li) => {
-      const b = list.find((x) => x.id === li.dataset.id);
-      const prev = seen.get(b.id);
-      if (prev != null && prev !== b.lab.score) li.classList.add('flash');
-      seen.set(b.id, b.lab.score);
-    });
-    $$('#race .bar-fill').forEach((el) => fill(el, +el.dataset.w));
-
-    const waiting = d.waiting.filter(pwFilter);
-    $('#waiting').innerHTML = waiting.length
-      ? waiting.map((b) => `<li class="hud"><b>${ghUrl(b) ? `<a href="${esc(ghUrl(b))}">${esc(b.name || b.id)}</a>` : esc(b.name || b.id)} ${favBtn(b)}</b>
-          <div class="meter"><i style="width:${Math.min(100, (b.testers || 0) / 25 * 100)}%"></i></div>
-          <span>${esc(t('waiting.count', fmt(b.testers || 0)))}</span>
-          <span>${b.commit ? `${t('commit.last', esc(ago(b.commit.date)))}${b.commit.message ? ` · ${esc(b.commit.message)}` : ''}` : esc(t(b.repo ? 'commit.unknown' : 'commit.noRepo'))}</span></li>`).join('')
-      : `<li class="empty">${esc(t('waiting.empty'))}</li>`;
-    }
+    const aboutLogo = $('#about-logo');
+    const logoSrc = $('#logo-img')?.src;
+    if (aboutLogo && logoSrc) { aboutLogo.src = logoSrc; aboutLogo.hidden = false; }
 
     if (src === 'bw') renderBW(d);
     if (src === 'wt') renderWT(d);
@@ -1410,95 +1808,80 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     renderUpdate(d);
     renderWhatsNew(d);
     renderReleaseAlerts(d);
-    // Change log: this site's events plus shared ones (commits); the Watcher view shows everything.
-    const events = d.events.filter((e) => src === 'wt' || !e.src || e.src === src);
-    $('#log').innerHTML = events.length
-      ? events.map((e) => `<li><time title="${esc(clock(e.t))}">${esc(ago(e.t))}</time><span class="k k-${esc(e.kind)}">${esc(I18N.en['kind.' + e.kind] ? t('kind.' + e.kind) : e.kind)}</span><span>${esc(msg(e))}</span></li>`).join('')
-      : `<li class="empty">${esc(t('log.empty'))}</li>`;
+    setInnerIfChanged($('#log'), logHtml(d));
+    renderShell();
     $('#data-dir').textContent = d.dataDir || '';
   }
 
   /* ---------- BuildWatch ---------- */
   const bwStatus = (st) => (I18N.en['bw.status.' + st] ? t('bw.status.' + st) : st || '');
   const bwStatusTag = (st) => `<span class="tag ${st === 'Playable' ? 'tag-ok' : st === 'In-Game' ? 'tag-warn' : ''}">${esc(bwStatus(st))}</span>`;
-  const bwVendorTag = (v) => (v === 'amd' ? '<span class="tag tag-amd">AMD</span>' : v === 'nvidia' ? '<span class="tag tag-nv">NVIDIA</span>' : '');
+  const bwVendorTag = (v) => (v === 'amd' ? `<span class="tag tag-amd">${esc(t('f.amd'))}</span>` : v === 'nvidia' ? `<span class="tag tag-nv">${esc(t('f.nvidia'))}</span>` : '');
+  const bwVendors = (p) => (Array.isArray(p.vendor) ? p.vendor : p.vendor ? [p.vendor] : []);
+  const bwVendorTags = (p) => bwVendors(p).map((v) => bwVendorTag(v)).join('');
   const bwVerTag = (p) => (p.verified
     ? `<span class="tag tag-ver" title="${esc(t('bw.verifiedTip'))}">${esc(t('bw.verified'))}</span>`
     : `<span class="tag tag-est" title="${esc(t('bw.estimatedTip'))}">${esc(t('bw.estimated'))}</span>`);
   const bwUrl = (p) => (typeof p.url === 'string' && p.url.startsWith('https://') ? p.url : '');
 
-  function bwCard(p, rank, score, showMove) {
+  function bwListTagSlots(p) {
+    const slots = [];
+    const showMove = bwTab === 'all';
+    if (showMove) {
+      const mv = moveOnly(p);
+      if (mv) slots.push(mv);
+    }
+    const rel = relTag(p);
+    if (rel) slots.push(rel);
+    if (slots.length < 2) slots.push(bwVerTag(p));
+    if (slots.length < 2 && bwVendors(p).length) slots.push(bwVendorTag(bwVendors(p)[0]));
+    if (slots.length < 2 && p.lowEnd && bwTab === 'low') slots.push(`<span class="tag tag-low">${esc(t('bw.lowEnd', p.lowEnd.place))}</span>`);
+    return slots.slice(0, 2);
+  }
+
+  function renderBwListRow(p) {
+    const score = p.score ?? 0;
     const url = bwUrl(p);
+    const tags = bwListTagSlots(p).join('');
+    const nm = url ? `<a href="${esc(url)}">${esc(p.name)}</a>` : esc(p.name);
+    return `<li class="row-build hud${p.rank <= 3 ? ' is-top' : ''}${selByView.bw === p.id ? ' is-sel' : ''}" data-id="${esc(p.id)}" role="button" tabindex="0">
+      <span class="rk">${String(p.rank || '—').padStart(2, '0')}</span>
+      <div class="row-main"><div class="nm">${nm} ${favBtn(p)}</div><div class="repo">${esc(p.repo ? p.repo : t('bw.by', p.author || '?'))}</div>${tags ? `<div class="row-tags">${tags}</div>` : ''}</div>
+      <span class="sc">${pct(score)}%</span></li>`;
+  }
+
+  function renderBwDetail(p, tab) {
+    const active = tab || detailTab.bw;
+    const tabs = ['scores', 'metrics', 'pc', 'plus'];
+    const tabBar = `<div class="detail-tabs">${tabs.map((id) => `<button type="button"${active === id ? ' class="is-on"' : ''} data-tab="${id}">${esc(t('detail.tab.' + (id === 'pc' ? 'pc' : id)))}</button>`).join('')}</div>`;
+    const url = bwUrl(p);
+    const score = p.score ?? 0;
+    const head = `<div class="detail-head">${avatar(p)}<div class="e-title"><h3>${url ? `<a href="${esc(url)}">${esc(p.name)}</a>` : esc(p.name)} ${favBtn(p)}</h3><p class="e-by">${esc(t('bw.by', p.author || '?'))}${p.repo ? ` · ${esc(p.repo)}` : ''}</p></div></div>`;
     const m = p.metrics || {};
     const metric = (k, v) => `<div class="metric"><span>${esc(t('bw.m.' + k))}</span><b>${esc(v ?? '—')}</b></div>`;
     const list = (a) => (Array.isArray(a) && a.length ? `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<ul><li>—</li></ul>');
-    const pc = (p.pros?.length || p.cons?.length)
-      ? `<details class="pc" data-pc="${esc(p.id)}"${openPc.has(p.id) ? ' open' : ''}><summary>${esc(t('bw.proscons'))}</summary><div class="pc-cols">
+    let body = '';
+    if (active === 'scores') {
+      body = `<p class="big" style="font-size:42px;margin:0 0 8px">${pct(score)}<small style="font-size:.45em;color:var(--muted)">%</small></p>
+        <p>${bwStatusTag(p.status)} ${bwVerTag(p)}</p>
+        ${bwTab === 'all' ? `<p>${spark(p.hist)}</p>` : ''}
+        <div class="bar"><div class="bar-track lg"><div class="bar-fill" data-w="${score}"></div></div></div>`;
+    } else if (active === 'metrics') {
+      body = `<p style="margin:0 0 10px">${bwStatusTag(p.status)} ${bwVerTag(p)}</p><div class="metrics">${metric('story', m.story)}${metric('stability', m.stability)}${metric('graphics', m.graphics)}${metric('fps', m.fps)}</div>`;
+    } else if (active === 'pc') {
+      const pc = (p.pros?.length || p.cons?.length)
+        ? `<details class="pc" data-pc="${esc(p.id)}"${openPc.has(p.id) ? ' open' : ''}><summary>${esc(t('bw.proscons'))}</summary><div class="pc-cols">
           <div class="pc-pros"><h4>${esc(t('bw.pros'))}</h4>${list(p.pros)}</div>
           <div class="pc-cons"><h4>${esc(t('bw.cons'))}</h4>${list(p.cons)}</div></div></details>`
-      : '';
-    return `
-    <li class="effort hud ${rank <= 3 ? 'is-top' : ''} ${isFav(p.id) ? 'is-fav' : ''}" data-id="${esc(p.id)}">
-      <div class="e-rank">${String(rank).padStart(2, '0')}</div>
-      <div class="e-main">
-        <div class="e-top">
-          ${avatar(p)}
-          <div class="e-title">
-            <h3>${url ? `<a href="${esc(url)}">${esc(p.name)}</a>` : esc(p.name)} ${favBtn(p)} ${showMove ? moveBadge(p) : ''}</h3>
-            <p class="e-by">${esc(t('bw.by', p.author || '?'))}${p.repo ? ` · ${esc(p.repo)}` : ''}</p>
-          </div>
-          <div class="e-score"><b>${pct(score)}<span>%</span></b><small>${esc(bwStatus(p.status))}</small>${showMove ? spark(p.hist) : ''}</div>
-        </div>
-        <div class="tags">${relTag(p)}${bwStatusTag(p.status)}${bwVendorTag(p.vendor)}${p.os ? `<span class="tag tag-os" title="${esc(t('tag.osBw', p.os === 'linux' ? 'Linux' : 'Windows'))}">${p.os === 'linux' ? 'Linux' : 'Windows'}</span>` : ''}${bwVerTag(p)}${p.lowEnd ? `<span class="tag tag-low">${esc(t('bw.lowEnd', p.lowEnd.place))}</span>` : ''}</div>
-        <div class="bar"><div class="bar-track"><div class="bar-fill" data-w="${score}"></div></div></div>
-        <div class="metrics">${metric('story', m.story)}${metric('stability', m.stability)}${metric('graphics', m.graphics)}${metric('fps', m.fps)}</div>
-        ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ''}
-        ${pc}
-        ${commitLine(p)}
-      </div>
-    </li>`;
+        : '';
+      body = `<div class="tags">${bwVendorTags(p)}${p.os ? `<span class="tag tag-os" title="${esc(t('tag.osBw', p.os === 'linux' ? 'Linux' : 'Windows'))}">${p.os === 'linux' ? 'Linux' : 'Windows'}</span>` : ''}${p.lowEnd ? `<span class="tag tag-low">${esc(t('bw.lowEnd', p.lowEnd.place))}</span>` : ''}</div>${pc}`;
+    } else {
+      body = `<div class="tags">${relTag(p)}${repoBtn(p)}</div>${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ''}${commitLine(p)}`;
+    }
+    return `${head}${tabBar}<div class="detail-section" data-detail-tab="${active}">${body}</div>`;
   }
 
-  function renderBW(d) {
-    const B = d.bw || {};
-    const all = B.ranked || [];
-    if (!$('#logo-img-bw').src) $('#logo-img-bw').src = $('#logo-img').src;
-    // Hero: the best verified build, as on the site.
-    const leader = all.find((p) => p.verified) || all[0];
-    $('#bw-leader-name').textContent = leader ? leader.name : t('noData');
-    $('#bw-leader-by').textContent = leader ? `${t('bw.by', leader.author || '?')}${leader.repo ? ' · ' + leader.repo : ''}` : '';
-    $('#bw-leader-score').innerHTML = leader ? `${pct(leader.score)}<small>%</small>` : '—';
-    $('#bw-hero-meta').innerHTML = leader
-      ? `<b>${esc(bwStatus(leader.status))}</b> · ${leader.vendor ? esc(leader.vendor.toUpperCase()) : ''}${leader.metrics?.fps ? ` · ${esc(leader.metrics.fps)} FPS` : ''}<br>${esc(leader.verified ? t('bw.verifiedTip') : t('bw.estimatedTip'))}`
-      : '';
-    fill($('#bw-hero-fill'), leader ? leader.score : 0);
-
-    const lastCommit = all.map((p) => p.commit).filter(Boolean).sort((a, b) => ms(b.date) - ms(a.date))[0];
-    $('#bw-stats').innerHTML = [
-      ['bw.stat.updated', B.updated ? ago(B.updated) : '—', B.updated],
-      ['bw.stat.verified', all.length ? `${all.filter((p) => p.verified).length} / ${all.length}` : '—'],
-      ['stat.commit', lastCommit ? ago(lastCommit.date) : '—', lastCommit && lastCommit.date],
-      ['bw.stat.playable', all.length ? `${all.filter((p) => p.status === 'Playable').length} / ${all.length}` : '—'],
-    ].map(([k, v, ts]) => `<div class="stat"${ts ? ` title="${esc(clock(ts))}"` : ''}><span>${esc(t(k))}</span><b>${esc(v)}</b></div>`).join('');
-
-    // Tabs as on the site; the low-end tab has its own order and scores.
-    let rows = all.map((p) => ({ p, rank: p.rank, score: p.score }));
-    if (bwGpu) rows = rows.filter((r) => r.p.vendor === bwGpu);
-    if (bwOs) rows = rows.filter((r) => (r.p.os || 'windows') === bwOs);
-    if (bwTab === 'low') rows = rows.filter((r) => r.p.lowEnd).sort((a, b) => a.p.lowEnd.place - b.p.lowEnd.place).map((r) => ({ ...r, rank: r.p.lowEnd.place, score: r.p.lowEnd.score }));
-    if (bwView === 'fav') rows = rows.filter((r) => isFav(r.p.id));
-    if (bwSort === 'commit') rows.sort((a, b) => (ms(b.p.commit?.date) || 0) - (ms(a.p.commit?.date) || 0));
-    $('#bw-race').innerHTML = rows.length
-      ? rows.map((r) => bwCard(r.p, r.rank, r.score, bwTab === 'all')).join('')
-      : `<li class="empty">${esc(t(bwView === 'fav' ? 'fav.none' : (bwGpu || bwOs) ? 'f.empty' : 'bw.empty'))}</li>`;
-    $$('#bw-race .effort').forEach((li) => {
-      const r = rows.find((x) => x.p.id === li.dataset.id);
-      const prev = seen.get(r.p.id);
-      if (prev != null && prev !== r.p.score) li.classList.add('flash');
-      seen.set(r.p.id, r.p.score);
-    });
-    $$('#bw-race .bar-fill').forEach((el) => fill(el, +el.dataset.w));
-  }
+  function renderBW(_d) {}
 
   /* ---------- Watcher ranking ---------- */
   const confClass = (c) => (c >= 0.75 ? 'hi' : c >= 0.4 ? 'mid' : 'lo');
@@ -1508,58 +1891,15 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     b.bw && `<span class="tag tag-bw">BuildWatch ${pct(b.bw.score)}%${b.bw.verified ? ' ✓' : ' ~'}</span>`,
   ].filter(Boolean).join('');
 
-  function wtCard(b) {
-    const url = ghUrl(b);
-    const m = b.m || {};
-    const meas = [['p', m.p], ['f', m.f], ['s', m.s], ['g', m.g], ['h', m.h]].map(([k, v]) => v == null
-      ? `<div>${esc(t('wt.m.' + k))}<span>—</span><i></i></div>`
-      : `<div>${esc(t('wt.m.' + k))}<span>${Math.round(v * 100)}</span><i><b style="width:${Math.round(v * 100)}%"></b></i></div>`).join('');
-    const ti = b.tiers || {};
-    const tiers = `<div class="tiers"><span>${esc(t('wt.tiers.low'))} ${ti.testedLow ? `<b>${pct(ti.low)}</b>` : `<span class="nt">${esc(t('wt.tiers.nt'))}</span>`}</span>`
-      + `<span>${esc(t('wt.tiers.mid'))} <b>${pct(ti.mid)}</b></span><span>${esc(t('wt.tiers.high'))} <b>${pct(ti.high)}</b></span></div>`;
-    const vendorTags = (b.vendors || []).map((v) => bwVendorTag(v.toLowerCase())).join('');
-    return `
-    <li class="effort hud ${b.rank <= 3 && !b.unavailable ? 'is-top' : ''} ${b.unavailable ? 'is-unavail' : ''} ${isFav(b.id) ? 'is-fav' : ''}" data-id="${esc(b.id)}">
-      <div class="e-rank">${String(b.rank).padStart(2, '0')}</div>
-      <div class="e-main">
-        <div class="e-top">
-          ${avatar(b)}
-          <div class="e-title">
-            <h3>${url ? `<a href="${esc(url)}">${esc(b.name)}</a>` : esc(b.name)} ${favBtn(b)} ${b.unavailable && !b.repoBlocked ? `<span class="tag tag-blocked" title="${esc(t('wt.unavail.' + b.unavailable))}">${esc(t('wt.unavailBadge.' + b.unavailable))}</span>` : ''}${moveBadge(b)}</h3>
-            ${b.repo ? `<p class="e-by">${esc(b.repo)}</p>` : ''}
-          </div>
-          <div class="e-score"><b>${pct(b.score)}</b><small>${esc(t('wt.conf.' + confClass(b.conf)))}</small>${spark(b.hist)}</div>
-        </div>
-        <div class="tags">${relTag(b)}${srcTags(b)}${vendorTags}${confTag(b.conf)}${b.vram != null ? `<span class="tag">${esc(t('tag.vram', pct(b.vram)))}</span>` : ''}</div>
-        <div class="bar"><div class="bar-track"><div class="bar-fill" data-w="${b.score}"></div></div></div>
-        <div class="meas">${meas}</div>
-        ${tiers}
-        ${commitLine(b)}
-      </div>
-    </li>`;
-  }
-
   function renderWT(d) {
     const W = d.wt || { ranked: [], recs: {} };
-    const all = W.ranked || [];
-    if (!$('#logo-img-wt').src) $('#logo-img-wt').src = $('#logo-img').src;
-    const leader = all[0];
-    $('#wt-leader-name').textContent = leader ? leader.name : t('noData');
-    $('#wt-leader-by').textContent = leader?.repo || '';
-    $('#wt-leader-score').innerHTML = leader ? `${pct(leader.score)}<small>/100</small>` : '—';
-    $('#wt-hero-meta').innerHTML = leader
-      ? `<b>${esc(t('wt.conf.' + confClass(leader.conf)))}</b><br>${esc(t('wt.sources', leader.pw ? pct(leader.pw.score) + '%' : '—', leader.bw ? pct(leader.bw.score) + '%' : '—'))}`
-      : '';
-    fill($('#wt-hero-fill'), leader ? leader.score : 0);
-
-    // Recommendations for the chosen PC type
+  const recs = (W.recs || {})[wtTier] || {};
     $('#wt-profile').textContent = t('wt.profile.' + wtTier);
-    const recs = (W.recs || {})[wtTier] || {};
+    $('#wt-profile').title = t('wt.profile.' + wtTier);
     $('#wt-recs').innerHTML = ['NVIDIA', 'AMD'].map((v) => {
       const list = recs[v] || [];
       const near = recs[v + '_near'] || [];
-      const name = (r) => (r.repo ? `<a href="https://github.com/${esc(r.repo)}">${esc(r.name)}</a>` : esc(r.name));
-      // Nothing tested for this brand on a small PC: say so, then show the least demanding builds, greyed out.
+      const name = (r) => { const url = repoUrl(r); return url ? `<a href="${esc(url)}">${esc(r.name)}</a>` : esc(r.name); };
       const empty = wtTier === 'low'
         ? `<p class="none">${esc(t('wt.recs.noneLow', v))}</p>${near.length
           ? `<p class="near-note">${esc(t('wt.recs.near'))}</p><ol>${near.map((r) => `<li class="near"><span class="nm">${name(r)}</span><span class="vr">${esc(t('tag.vram', pct(r.vram)))}</span></li>`).join('')}</ol>`
@@ -1569,24 +1909,23 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
         ? `<ol>${list.map((r, i) => `<li><span class="n">#${i + 1}</span><span class="nm">${name(r)}</span>${confTag(r.conf)}<span class="sc">${pct(r.score)}</span></li>`).join('')}</ol>`
         : empty}</div>`;
     }).join('');
-
-    let rows = [...all];
-    if (wtView === 'fav') rows = rows.filter((b) => isFav(b.id));
-    if (wtSort === 'commit') rows.sort((a, b) => (ms(b.commit?.date) || 0) - (ms(a.commit?.date) || 0));
-    const firstOut = wtSort === 'rank' ? rows.findIndex((b) => b.unavailable) : -1;
-    $('#wt-race').innerHTML = rows.length ? rows.map((b, i) => (i === firstOut ? `<li class="unavail-sep">${esc(t('wt.unavailSep'))}</li>` : '') + wtCard(b)).join('') : `<li class="empty">${esc(t(wtView === 'fav' ? 'fav.none' : 'race.empty'))}</li>`;
-    $$('#wt-race .effort').forEach((li) => {
-      const b = rows.find((x) => x.id === li.dataset.id);
-      const prev = seen.get(b.id);
-      if (prev != null && prev !== b.score) li.classList.add('flash');
-      seen.set(b.id, b.score);
-    });
-    $$('#wt-race .bar-fill').forEach((el) => fill(el, +el.dataset.w));
   }
 
   /* ---------- what's new, shown once after an update ---------- */
   // Each version's news, written for the app (not copied from the English release notes).
   const WHATS_NEW = {
+    '1.7.0': {
+      en: [
+        ['Redesigned window', '“Since your last visit” at the top, the leader on one line, compact recommendations, a race list with a detail panel and tabs, a single Filters button, a slimmer top bar, the detail as an overlay on narrow windows, and keyboard ↑ ↓ Enter Esc F. The compact display setting is gone.'],
+        ['Watcher GPU filter', 'Filter the Watcher race by NVIDIA or AMD.'],
+        ['PortWatch and BuildWatch aligned', 'PortWatch ranking needs every part of the score measured like on the site. Builds taken down leave the race at once. Builds hosted off GitHub (Darner) are linked and no longer shown as private or twice. BuildWatch lists JAXE for both brands and links each build’s Releases page.'],
+      ],
+      fr: [
+        ['Fenêtre repensée', '« Depuis ta dernière visite » en haut, le leader sur une ligne, des recommandations compactes, une liste avec panneau de détail et onglets, un seul bouton Filtres, une barre du haut plus fine, le détail en superposition sur les fenêtres étroites, et les touches ↑ ↓ Entrée Échap F. Le réglage d’affichage compact a été retiré.'],
+        ['Filtre GPU Watcher', 'Filtre le classement Watcher par NVIDIA ou AMD.'],
+        ['PortWatch et BuildWatch alignés', 'Le classement PortWatch exige chaque partie du score comme sur le site. Les builds retirés quittent la course tout de suite. Les builds hors GitHub (Darner) sont liés et ne s’affichent plus en privé ni en double. BuildWatch liste JAXE pour les deux marques et lie la page Releases de chaque build.'],
+      ],
+    },
     '1.6.2': {
       en: [['Fairer recommendations', '“Which build for your PC?” now leaves out builds with too little evidence, lists a build for every brand its players say it works on, and ranks each brand with the frame rate measured on that brand. On a small PC, a build must fit in 8 GB of video memory.']],
       fr: [['Recommandations plus justes', '« Quel build pour ton PC ? » écarte maintenant les builds trop peu testés, propose un build pour chaque marque sur laquelle ses joueurs disent qu’il fonctionne, et classe chaque marque avec les FPS mesurés sur cette marque. Sur petite config, un build doit tenir dans 8 Go de mémoire vidéo.']],
@@ -1650,12 +1989,13 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   };
   function renderReleaseAlerts(d) {
     const list = d.releaseAlerts || [];
-    $('#rel-alerts').innerHTML = list.map((a) => `<div class="rel-alert">
+    const html = list.map((a) => `<div class="rel-alert">
         <span class="star">★</span>
         <div class="rel-txt"><b>${esc(t('rel.new', a.name))}</b><span>${esc(a.title)}</span><time>${esc(ago(a.date || a.t))}</time></div>
         <a class="btn go" href="${esc(a.url)}">${esc(t('rel.open'))}</a>
         <button class="btn" type="button" data-act="dismiss-release:${esc(a.url)}">${esc(t('rel.dismiss'))}</button>
       </div>`).join('') + (list.length > 1 ? `<button class="rel-all" type="button" data-act="dismiss-release:all">${esc(t('rel.dismissAll'))}</button>` : '');
+    setInnerIfChanged($('#rel-alerts'), html);
   }
 
   /* ---------- updates ---------- */
@@ -1700,7 +2040,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     // Newest first: when Watcher saw it, else the date PortWatch gives.
     const when = (u) => (u.since ? u.since * 1000 : u.at ? Date.parse(u.at + 'T12:00:00Z') : 0);
     const list = (uKind ? all.filter((u) => u.kind === uKind) : [...all]).sort((a, b) => when(b) - when(a) || String(a.name).localeCompare(b.name));
-    $('#u-list').innerHTML = list.length ? list.map((u) => {
+    const html = list.length ? list.map((u) => {
       const kind = u.kind || 'removed';
       const date = u.at ? new Date(u.at + 'T12:00:00Z').toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) : u.since ? clock(u.since) : '';
       const sites = (u.sites || []).map((x) => `<span class="tag">${esc(t('u.site.' + x))}</span>`).join('');
@@ -1717,6 +2057,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
         ${links ? `<div class="u-links">${links}</div>` : ''}
       </li>`;
     }).join('') : `<li class="empty">${esc(t('u.empty'))}</li>`;
+    setInnerIfChanged($('#u-list'), html);
   }
   const closeUnavail = () => document.body.classList.remove('open-u');
   $('#open-unavail').addEventListener('click', () => { document.body.classList.add('open-u'); });
@@ -1747,6 +2088,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   function readSettings() {
     const out = {};
     fields().forEach((el) => {
+      if (el.id === 'compact') return;
       if (el.type === 'checkbox') out[el.id] = el.checked;
       else if (el.type === 'number') { const n = Math.max(0, Number(el.value) || 0); out[el.id] = el.id === 'score_threshold' ? n : Math.round(n); }
       else out[el.id] = el.value;
@@ -1758,7 +2100,12 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   form.addEventListener('change', (e) => {
     syncDeps();
     // Display options preview live.
-    if (['glow', 'animations', 'compact', 'show_waiting'].includes(e.target.id)) applyDisplay({ ...data.config, ...readSettings() });
+    if (['glow', 'animations'].includes(e.target.id)) applyDisplay({ ...data.config, ...readSettings() });
+    if (e.target.id === 'show_waiting') {
+      const on = e.target.checked;
+      $('#waiting-section').hidden = src !== 'pw' || !on;
+      if (src === 'pw') renderWaiting();
+    }
   });
   form.addEventListener('submit', (e) => e.preventDefault());
   $('#open-settings').addEventListener('click', openSettings);
@@ -1778,18 +2125,88 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   $('#reset-history').addEventListener('click', () => { if (confirm(t('s.confirmHistory'))) post('reset-history'); });
   $('#reset-settings').addEventListener('click', () => { if (confirm(t('s.confirmSettings'))) post('reset-settings'); });
   $('#quit').addEventListener('click', () => post('quit'));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSettings(); closeUnavail(); } });
+  const modalBlocksListKeys = () => document.body.classList.contains('open')
+    || document.body.classList.contains('open-u')
+    || !$('#whatsnew').hidden;
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (document.body.classList.contains('open')) { closeSettings(); return; }
+      if (document.body.classList.contains('open-u')) { closeUnavail(); return; }
+      if (document.body.classList.contains('detail-open')) { closeDetailOverlay(); return; }
+      if (filtersOpen) { toggleFiltersPanel(false); return; }
+      return;
+    }
+    if (e.target.closest('input, textarea, select')) return;
+    if (modalBlocksListKeys()) return;
+    const builds = filteredBuildsForShell();
+    if (!builds.length) return;
+    let i = builds.findIndex((b) => b.id === selByView[src]);
+    if (e.key === 'ArrowDown') { e.preventDefault(); selectBuild(builds[Math.min(builds.length - 1, Math.max(0, i) + 1)].id); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); selectBuild(builds[Math.max(0, (i < 0 ? 0 : i) - 1)].id); }
+    if (e.key === 'Enter' && selByView[src]) {
+      if (isNarrowDetail()) openDetailOverlay();
+      else $('#detail-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    if (e.key === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleFiltersPanel(); }
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleFiltersPanel(true); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { shownPinged = false; return; }
+    if (!shownPinged) {
+      post('window-shown');
+      shownPinged = true;
+    }
+  });
+  $('#btn-filters').addEventListener('click', () => toggleFiltersPanel());
+  $('#since-see-all').addEventListener('click', () => (document.getElementById('log-section') || document.getElementById('log'))?.scrollIntoView({ behavior: 'smooth' }));
+  $('#build-list').addEventListener('click', (e) => {
+    if (e.target.closest('[data-fav]')) return;
+    const row = e.target.closest('.row-build[data-id]');
+    if (row) selectBuild(row.dataset.id, { openOverlay: true });
+  });
+  $('#build-list').addEventListener('keydown', (e) => {
+    const row = e.target.closest('.row-build[data-id]');
+    if (!row) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      selectBuild(row.dataset.id, { openOverlay: true });
+    }
+  });
+  $('#detail-panel').addEventListener('click', (e) => {
+    const tab = e.target.closest('.detail-tabs button[data-tab]');
+    if (!tab || !['wt', 'pw', 'bw'].includes(src)) return;
+    detailTab[src] = tab.dataset.tab;
+    renderDetailShell();
+  });
+  $('#detail-back').addEventListener('click', closeDetailOverlay);
+  $('#detail-scrim').addEventListener('click', closeDetailOverlay);
+  mqDetailNarrow.addEventListener('change', () => { syncDetailLayout(); });
 
   /* ---------- main ---------- */
   window.pw = {
+    openSettings,
+    selectBuild,
+    resetSessionUiState() {
+      wnShown = false;
+      sinceAnchor = null;
+      shownPinged = false;
+      document.body.classList.remove('open', 'open-u', 'detail-open', 'fatal');
+    },
     toastResult(ok, err) {
       const r = $('#toast-res');
       r.className = 'toast-res ' + (ok ? 'ok' : 'err');
       r.textContent = ok ? t('s.testOk') : t('s.testErr', err);
     },
     update(d) {
+      if (sinceAnchor == null) {
+        sinceAnchor = d.config?.last_window_at ?? 0;
+      }
       data = d;
       render();
+      if (!document.hidden && !shownPinged) {
+        post('window-shown');
+        shownPinged = true;
+      }
       if (document.body.classList.contains('open')) tokenTexts(d.config);
     },
   };
@@ -1813,6 +2230,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   chipGroup('#wt-tier', 'tier', (v) => { wtTier = v; });
   chipGroup('#wt-view', 'view', (v) => { wtView = v; });
   chipGroup('#wt-sort', 'sort', (v) => { wtSort = v; });
+  chipGroup('#wt-gpu-filter', 'gpu', (v) => { wtGpu = v; });
   chipGroup('#bw-view', 'view', (v) => { bwView = v; });
   chipGroup('#bw-sort', 'sort', (v) => { bwSort = v; });
   $('#src-switch').addEventListener('click', (e) => {
@@ -1820,6 +2238,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
     if (!b || b.dataset.src === src) return;
     src = b.dataset.src;
     post('view:' + src);
+    closeDetailOverlay();
     window.scrollTo(0, 0);
     render();
   });
@@ -1838,7 +2257,7 @@ body.theme-bw .tag.tag-low, body.theme-bw .tag-rt { color: #d8b4fe; }
   }, true);
   applyStatic();
   // Refresh the "x min ago" texts, but not while the window is hidden in the tray.
-  setInterval(() => { if (!document.hidden) render(); }, 30000);
+  setInterval(tickRelativeTimes, 30000);
   post('ready');
 })();
 </script>

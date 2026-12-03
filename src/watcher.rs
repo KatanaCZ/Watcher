@@ -3,11 +3,11 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use crate::i18n::{self, Msg};
 
@@ -113,6 +113,8 @@ pub struct Config {
     pub last_version: String,
     /// Builds' own releases: "fav" (favourites, shown on screen), "all" or "off".
     pub notify_releases: String,
+    /// Last time the window was shown (Unix seconds), for the “since last visit” block.
+    pub last_window_at: u64,
 }
 
 impl Default for Config {
@@ -152,8 +154,14 @@ impl Default for Config {
             check_updates: true,
             last_version: String::new(),
             notify_releases: "fav".into(),
+            last_window_at: 0,
         }
     }
+}
+
+/// Updates `last_window_at` when the UI reports the window became visible.
+pub fn set_last_window_shown(c: &mut Config, now: u64) {
+    c.last_window_at = now;
 }
 
 impl Config {
@@ -222,6 +230,16 @@ impl Config {
             o.insert("has_token".into(), json!(self.github_token.is_some()));
         }
         v
+    }
+}
+
+/// Default settings from the UI “reset settings”, keeping favourites and visit/version markers.
+pub fn config_after_reset_settings(current: &Config) -> Config {
+    Config {
+        favorites: current.favorites.clone(),
+        last_version: current.last_version.clone(),
+        last_window_at: current.last_window_at,
+        ..Config::default()
     }
 }
 
@@ -337,6 +355,8 @@ struct Saved {
     gh_blocked: HashMap<String, Blocked>,
     /// PortWatch tracker entries that are taken down, gone or have no public code (from tracker.json).
     pw_gone: Vec<Value>,
+    /// Lab build ids taken off GitHub (tracker.json `nukedBuilds`, site: labBuilds).
+    pw_nuked: Vec<String>,
     update: UpdateInfo,
     /// lowercase repo -> latest release seen (from github.com/<repo>/releases.atom).
     releases: HashMap<String, Release>,
@@ -563,6 +583,181 @@ fn valid_repo(r: &str) -> bool {
     ok(parts.next()) && ok(parts.next()) && parts.next().is_none()
 }
 
+/// Off-GitHub repository string (site: HOST_REPO_RE).
+fn host_repo_valid(r: &str) -> bool {
+    let Some((host, path)) = r.split_once('/') else { return false };
+    let ok_seg = |s: &str, extra: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || extra.contains(c));
+    let mut dots = 0usize;
+    for (i, part) in host.split('.').enumerate() {
+        if !ok_seg(part, "-") {
+            return false;
+        }
+        if i > 0 {
+            dots += 1;
+        }
+    }
+    if dots == 0 {
+        return false;
+    }
+    let segs: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+    (2..=4).contains(&segs.len()) && segs.iter().all(|p| ok_seg(p, "._-"))
+}
+
+fn public_repo(r: &str) -> bool {
+    valid_repo(r) || host_repo_valid(r)
+}
+
+/// Extra https hosts taken from current PortWatch host repos and BuildWatch releases URLs.
+pub static LINK_ALLOWED_HOSTS: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+
+fn host_from_host_repo(r: &str) -> Option<String> {
+    host_repo_valid(r).then(|| r.split('/').next().unwrap().to_ascii_lowercase())
+}
+
+/// Host of an https URL, or None when userinfo, a port, or the scheme is wrong.
+fn https_host(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://")?;
+    let auth = rest.split('/').next()?;
+    if auth.is_empty() || auth.contains('@') {
+        return None;
+    }
+    let host = if let Some(end) = auth.strip_prefix('[').and_then(|s| s.find(']').map(|i| i + 1)) {
+        let after = &auth[end..];
+        if !after.is_empty() {
+            return None;
+        }
+        &auth[1..end - 1]
+    } else {
+        match auth.split_once(':') {
+            Some((h, port)) if !h.is_empty() && !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()) => return None,
+            Some(_) => return None,
+            None => auth,
+        }
+    };
+    (!host.is_empty()).then(|| host.to_ascii_lowercase())
+}
+
+fn refresh_link_hosts(st: &Saved) {
+    let mut hosts = HashSet::new();
+    if let Some(c) = st.community.as_ref() {
+        if let Some(builds) = c.get("builds").and_then(Value::as_object) {
+            for b in builds.values() {
+                if let Some(r) = b.get("repo").and_then(Value::as_str) {
+                    if let Some(h) = host_from_host_repo(r) {
+                        hosts.insert(h);
+                    }
+                }
+            }
+        }
+    }
+    if let Some(d) = st.bw.data.as_ref() {
+        for p in d["projects"].as_array().into_iter().flatten() {
+            if let Some(u) = p.get("releasesUrl").and_then(Value::as_str) {
+                if let Some(h) = https_host(u) {
+                    hosts.insert(h);
+                }
+            }
+        }
+    }
+    *LINK_ALLOWED_HOSTS.lock().unwrap() = hosts;
+}
+
+pub fn link_allowed(url: &str) -> bool {
+    if url.chars().any(|c| c.is_control() || c == '"' || c == ' ') {
+        return false;
+    }
+    const FIXED: &[&str] = &["https://github.com/", "https://portwatch-vi.xyz/", "https://buildwatch.online/"];
+    if FIXED.iter().any(|p| url.starts_with(p)) {
+        return true;
+    }
+    let Some(host) = https_host(url) else { return false };
+    if url != format!("https://{host}") && !url.starts_with(&format!("https://{host}/")) {
+        return false;
+    }
+    LINK_ALLOWED_HOSTS.lock().unwrap().contains(&host)
+}
+
+fn nuked_set(st: &Saved) -> HashSet<String> {
+    st.pw_nuked.iter().cloned().collect()
+}
+
+/// Playable on the site's 0–50 ladder (site: LADDER_SHARE).
+const LADDER_SHARE: f64 = 30.0;
+/// Parts of a Playable mode's score once it counts (site: LAB_PARTS).
+const LAB_PARTS: [&str; 3] = ["perf", "render", "memory"];
+
+fn has_m(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Number(_) => v.as_f64().is_some_and(|x| x.is_finite()),
+        Value::String(s) => {
+            let t = s.trim();
+            !t.is_empty() && t.parse::<f64>().is_ok_and(|x| x.is_finite())
+        }
+        _ => false,
+    }
+}
+
+/// One ray-tracing mode of a community.json build, for modeMissing (site: modeEntry).
+fn mode_entry(b: &Value, mode: &str) -> Option<Value> {
+    if let Some(m) = b.get("modes").and_then(|modes| modes.get(mode)) {
+        if m.get("lab").is_some() {
+            return Some(m.clone());
+        }
+        let score = f(&m["score"])?;
+        return Some(json!({
+            "lab": { "playable": score >= LADDER_SHARE },
+            "gta": { "fps": m["fps"], "render": m["render"] },
+        }));
+    }
+    if b.get("rt").and_then(Value::as_str) == Some(mode) && b.get("lab").is_some() {
+        return Some(b.clone());
+    }
+    None
+}
+
+/// Parts still missing before a mode counts (site: modeMissing).
+fn mode_missing(b: &Value, mode: &str) -> Vec<&'static str> {
+    let Some(m) = mode_entry(b, mode) else { return Vec::new() };
+    if m.get("lab").and_then(|l| l.get("playable")).and_then(Value::as_bool) != Some(true) {
+        return Vec::new();
+    }
+    let gta = m.get("gta");
+    let need = m.get("need");
+    LAB_PARTS
+        .iter()
+        .filter(|part| {
+            let fields: &[&str] = if **part == "perf" {
+                &["fps"]
+            } else if **part == "render" {
+                &["render"]
+            } else if **part == "memory" {
+                &["vramGb", "ramGb"]
+            } else {
+                &[]
+            };
+            let measured = fields.iter().any(|k| gta.and_then(|g| g.get(*k)).is_some_and(has_m));
+            let need_zero = need.and_then(|n| n.get(*part)).is_some_and(|v| v.as_i64() == Some(0) || f(v) == Some(0.0));
+            !(measured || need_zero)
+        })
+        .copied()
+        .collect()
+}
+
+fn mode_testers(b: &Value, mode: &str) -> f64 {
+    let m = b.get("modes").and_then(|modes| modes.get(mode));
+    if b.get("rt").and_then(Value::as_str) == Some(mode) {
+        m.and_then(|m| f(&m["testers"])).or_else(|| f(&b["testers"])).unwrap_or(0.0)
+    } else {
+        m.and_then(|m| f(&m["testers"])).unwrap_or(0.0)
+    }
+}
+
+/// Whether a ray-tracing mode is ranked on the site (site: modeCounts / LAB_MIN_TESTERS).
+fn mode_counts(b: &Value, mode: &str) -> bool {
+    mode_testers(b, mode) >= MIN_TESTERS && mode_missing(b, mode).is_empty()
+}
+
 // ---------- ranking (mirrors the site's labViews('')) ----------
 
 fn f(v: &Value) -> Option<f64> {
@@ -674,15 +869,22 @@ fn name_of(v: &Value) -> String {
     v["name"].as_str().or(v["id"].as_str()).unwrap_or("?").to_string()
 }
 fn repo_of(v: &Value) -> Option<String> {
+    v["repo"].as_str().filter(|r| public_repo(r)).map(String::from)
+}
+
+fn github_repo_of(v: &Value) -> Option<String> {
     v["repo"].as_str().filter(|r| valid_repo(r)).map(String::from)
 }
 
-fn rank_builds(c: &Value) -> (Vec<Value>, Vec<Value>) {
+fn rank_builds(c: &Value, nuked: &HashSet<String>) -> (Vec<Value>, Vec<Value>) {
     let mut ranked = Vec::new();
     let mut waiting = Vec::new();
     let Some(builds) = c.get("builds").and_then(Value::as_object) else { return (ranked, waiting) };
     let by_score = |a: &Value, b: &Value| score_of(b).total_cmp(&score_of(a)).then(testers_of(b).total_cmp(&testers_of(a)));
     for (id, b) in builds {
+        if nuked.contains(id) {
+            continue;
+        }
         if b.get("status").and_then(Value::as_str).unwrap_or("testing") != "testing" {
             continue;
         }
@@ -695,7 +897,7 @@ fn rank_builds(c: &Value) -> (Vec<Value>, Vec<Value>) {
                 v
             })
             .collect();
-        let mut enough: Vec<&Value> = views.iter().filter(|v| testers_of(v) >= MIN_TESTERS).collect();
+        let mut enough: Vec<&Value> = views.iter().filter(|v| v["rt"].as_str().is_some_and(|m| mode_counts(b, m))).collect();
         enough.sort_by(|a, b| by_score(a, b));
         if let Some(best) = enough.first() {
             ranked.push((*best).clone());
@@ -905,7 +1107,7 @@ fn validate_community(c: &Value) -> Result<(), Msg> {
     if scored == 0 {
         return Err(Msg::plain("err.noscore"));
     }
-    let (ranked, waiting) = rank_builds(c);
+    let (ranked, waiting) = rank_builds(c, &HashSet::new());
     if ranked.is_empty() && waiting.is_empty() {
         return Err(Msg::plain("err.nousable"));
     }
@@ -913,6 +1115,7 @@ fn validate_community(c: &Value) -> Result<(), Msg> {
 }
 
 fn check_data(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) -> Result<(), Failure> {
+    let nuked = nuked_set(st);
     // community.json: the race. Nothing is saved (not even the ETag) until it validates.
     let fetched = get(agent, &format!("{}community.json", base()), st.community_etag.as_deref(), None).map_err(|e| classify("community.json", e))?;
     if let Some((body, etag)) = fetched {
@@ -922,7 +1125,7 @@ fn check_data(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) -> Result<(), F
         let new_updated = new["updated"].as_str().map(String::from);
         st.community_etag = etag;
         let first_run = st.ranks.is_empty();
-        let (ranked, _) = rank_builds(&new);
+        let (ranked, _) = rank_builds(&new, &nuked);
         // Half the race gone at once is almost always a data problem, not real news: no toasts.
         let mass_change = st.ranks.len() >= 4 && ranked.len() * 2 < st.ranks.len();
         let mut changes = Vec::new();
@@ -971,7 +1174,7 @@ fn check_data(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) -> Result<(), F
             new_ranks.insert(id, Rank { rank, score });
         }
         if let Some(old) = &st.community {
-            let old_names: HashMap<String, String> = rank_builds(old).0.iter().map(|v| (id_of(v), name_of(v))).collect();
+            let old_names: HashMap<String, String> = rank_builds(old, &nuked).0.iter().map(|v| (id_of(v), name_of(v))).collect();
             for (id, r) in &st.ranks {
                 if !new_ranks.contains_key(id) {
                     let name = old_names.get(id).cloned().unwrap_or_else(|| id.clone());
@@ -1055,8 +1258,43 @@ fn check_data(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) -> Result<(), F
                 st.pushed.insert(r.to_lowercase(), p.to_string());
             }
         }
+        st.pw_nuked = tr["nukedBuilds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|n| n["lab"].as_str().map(String::from))
+            .collect();
     }
     Ok(())
+}
+
+fn bw_vendors(v: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut push = |s: &str| match s {
+        "amd" => {
+            if !out.iter().any(|x| x == "AMD") {
+                out.push("AMD".into());
+            }
+        }
+        "nvidia" => {
+            if !out.iter().any(|x| x == "NVIDIA") {
+                out.push("NVIDIA".into());
+            }
+        }
+        _ => {}
+    };
+    match v.get("vendor") {
+        Some(Value::String(s)) => push(s),
+        Some(Value::Array(a)) => {
+            for x in a {
+                if let Some(s) = x.as_str() {
+                    push(s);
+                }
+            }
+        }
+        _ => {}
+    }
+    out
 }
 
 // ---------- BuildWatch ----------
@@ -1257,10 +1495,11 @@ fn check_github(agent: &ureq::Agent, cfg: &Config, st: &mut Saved) {
     };
     if cfg.pw_enabled {
         if let Some(c) = st.community.as_ref() {
-            let (ranked, waiting) = rank_builds(c);
+            let nuked = nuked_set(st);
+            let (ranked, waiting) = rank_builds(c, &nuked);
             let entries = ranked.iter().enumerate().map(|(i, v)| (v, Some(i + 1))).chain(waiting.iter().map(|v| (v, None)));
             for (v, rank) in entries {
-                if let Some(r) = repo_of(v) {
+                if let Some(r) = github_repo_of(v) {
                     add(r, id_of(v), name_of(v), rank, "pw");
                 }
             }
@@ -1448,13 +1687,21 @@ fn mem_fit(v: Option<f64>, lim: f64, zero: f64) -> f64 {
     }
 }
 
+fn wt_merge_key(repo: &Option<String>, name: &str) -> String {
+    match repo.as_deref() {
+        Some(r) if valid_repo(r) => r.to_lowercase(),
+        Some(r) if host_repo_valid(r) => format!("h:{}", r.to_lowercase()),
+        _ => format!("n:{}", name.trim().to_lowercase()),
+    }
+}
+
 fn wt_merge(st: &Saved, cfg: &Config) -> Vec<Merged> {
     let mut all: Vec<Merged> = Vec::new();
-    let key_of = |repo: &Option<String>, name: &str| repo.clone().map(|r| r.to_lowercase()).unwrap_or_else(|| format!("n:{}", name.to_lowercase()));
     let mut keys: Vec<String> = Vec::new();
+    let nuked = nuked_set(st);
     if cfg.pw_enabled {
         if let Some(c) = st.community.as_ref() {
-            for v in rank_builds(c).0 {
+            for v in rank_builds(c, &nuked).0 {
                 let g = &v["gta"];
                 let fps = f(&g["fps"]);
                 let works = f(&v["worksShare"]).unwrap_or(0.0);
@@ -1492,7 +1739,7 @@ fn wt_merge(st: &Saved, cfg: &Config) -> Vec<Merged> {
                     .filter_map(|(k, x)| Some((k.clone(), f(&x["fps"]).filter(|fps| *fps > 0.0)?)))
                     .collect();
                 let repo = repo_of(&v);
-                let key = key_of(&repo, &name_of(&v));
+                let key = wt_merge_key(&repo, &name_of(&v));
                 keys.push(key);
                 all.push(Merged { name: name_of(&v), repo, vram: f(&g["vramGb"]), ram: f(&g["ramGb"]), vendors, fps_by, pw: Some((side, v)), ..Default::default() });
             }
@@ -1501,6 +1748,7 @@ fn wt_merge(st: &Saved, cfg: &Config) -> Vec<Merged> {
     if cfg.bw_enabled {
         if let Some(d) = st.bw.data.as_ref() {
             let low: Vec<(String, f64)> = d["lowEndRanking"].as_array().into_iter().flatten().filter_map(|e| Some((e["url"].as_str()?.to_string(), f(&e["score"])?))).collect();
+            let norm_name = |s: &str| s.trim().to_lowercase();
             for v in bw_ranked(d) {
                 let m = &v["metrics"];
                 let side = Side {
@@ -1513,15 +1761,17 @@ fn wt_merge(st: &Saved, cfg: &Config) -> Vec<Merged> {
                 };
                 let repo = v["repo"].as_str().map(String::from);
                 let name = v["name"].as_str().unwrap_or("?").to_string();
-                let key = key_of(&repo, &name);
+                let key = wt_merge_key(&repo, &name);
                 let url = v["url"].as_str().unwrap_or_default().to_string();
                 let low_score = low.iter().find(|(u, _)| *u == url).map(|(_, s)| *s);
-                let vendor = match v["vendor"].as_str() {
-                    Some("amd") => Some("AMD"),
-                    Some("nvidia") => Some("NVIDIA"),
-                    _ => None,
-                };
-                let entry = match keys.iter().position(|k| *k == key) {
+                let no_github = |r: Option<&String>| r.is_none_or(|r| !valid_repo(r));
+                let by_name = all.iter().position(|e| {
+                    norm_name(&e.name) == norm_name(&name)
+                        && e.pw.is_some()
+                        && e.bw.is_none()
+                        && (no_github(repo.as_ref()) || no_github(e.repo.as_ref()))
+                });
+                let entry = match keys.iter().position(|k| *k == key).or(by_name) {
                     Some(i) => &mut all[i],
                     None => {
                         keys.push(key);
@@ -1532,12 +1782,16 @@ fn wt_merge(st: &Saved, cfg: &Config) -> Vec<Merged> {
                 // BuildWatch's names are the authors' own; its vendor is what it was tested on, added to
                 // the brands PortWatch's players found it works on.
                 entry.name = name;
-                if entry.repo.is_none() {
-                    entry.repo = repo;
+                if entry.repo.as_ref().is_none_or(|r| !valid_repo(r)) {
+                    if let Some(gr) = repo.as_ref().filter(|r| valid_repo(r)) {
+                        entry.repo = Some(gr.clone());
+                    } else if entry.repo.is_none() {
+                        entry.repo = repo;
+                    }
                 }
-                if let Some(vd) = vendor {
-                    if !entry.vendors.iter().any(|x| x == vd) {
-                        entry.vendors.push(vd.to_string());
+                for vd in bw_vendors(&v) {
+                    if !entry.vendors.iter().any(|x| x == &vd) {
+                        entry.vendors.push(vd);
                     }
                 }
                 entry.low = low_score;
@@ -1585,6 +1839,12 @@ fn wt_scores(m: &Merged, pw_fps: Option<f64>) -> (f64, f64, f64, f64, bool, f64,
 /// Why a build's code can't be downloaded: "dmca", "removed" or "private" (no public repository).
 fn wt_unavailable(st: &Saved, repo: Option<&str>) -> Option<&'static str> {
     let Some(repo) = repo else { return Some("private") };
+    if host_repo_valid(repo) {
+        return None;
+    }
+    if !valid_repo(repo) {
+        return Some("private");
+    }
     let key = repo.to_lowercase();
     if let Some(b) = st.gh_blocked.get(&key) {
         return Some(if b.code == 451 { "dmca" } else { "removed" });
@@ -1615,7 +1875,7 @@ fn wt_ranked(st: &Saved, cfg: &Config) -> Vec<Value> {
                     (vd.clone(), json!({ "high": h, "mid": md, "low": l }))
                 })
                 .collect();
-            let key = m.repo.clone().map(|r| r.to_lowercase()).unwrap_or_else(|| format!("n:{}", m.name.to_lowercase()));
+            let key = wt_merge_key(&m.repo, &m.name);
             let pw = m.pw.as_ref().map(|(_, v)| json!({ "id": v["id"], "score": score_of(v), "testers": testers_of(v), "rt": v["rt"] }));
             let bw = m.bw.as_ref().map(|(_, v)| json!({ "id": v["id"], "score": v["score"], "verified": v["verified"], "status": v["status"] }));
             json!({
@@ -1756,7 +2016,8 @@ fn wt_update(st: &mut Saved, cfg: &Config) -> Vec<String> {
     // History: one point per score change, for the three rankings.
     let mut points: Vec<(String, f64)> = ranked.iter().map(|v| (v["id"].as_str().unwrap_or_default().to_string(), f(&v["score"]).unwrap_or(0.0))).collect();
     if let Some(c) = st.community.as_ref() {
-        points.extend(rank_builds(c).0.iter().map(|v| (format!("pw:{}", id_of(v)), score_of(v))));
+        let nuked = nuked_set(st);
+        points.extend(rank_builds(c, &nuked).0.iter().map(|v| (format!("pw:{}", id_of(v)), score_of(v))));
     }
     if let Some(d) = st.bw.data.as_ref() {
         points.extend(bw_ranked(d).iter().map(|v| (v["id"].as_str().unwrap_or_default().to_string(), f(&v["score"]).unwrap_or(0.0))));
@@ -1830,10 +2091,11 @@ fn unavailable(st: &Saved) -> Value {
     // Names and sites of the builds Watcher follows, by repository.
     // (lowercase repo, build name, site, repo as the site writes it)
     let mut followed: Vec<(String, String, &str, String)> = Vec::new();
+    let nuked = nuked_set(st);
     if let Some(c) = st.community.as_ref() {
-        let (r, w) = rank_builds(c);
+        let (r, w) = rank_builds(c, &nuked);
         for v in r.iter().chain(w.iter()) {
-            if let Some(repo) = repo_of(v) {
+            if let Some(repo) = github_repo_of(v) {
                 followed.push((repo.to_lowercase(), name_of(v), "pw", repo.clone()));
             }
         }
@@ -1965,9 +2227,10 @@ fn followed_repos(st: &Saved, cfg: &Config) -> Vec<(String, String, String, Vec<
     }
     if cfg.pw_enabled {
         if let Some(c) = st.community.as_ref() {
-            let (r, w) = rank_builds(c);
+            let nuked = nuked_set(st);
+            let (r, w) = rank_builds(c, &nuked);
             for v in r.iter().chain(w.iter()) {
-                if let Some(repo) = repo_of(v) {
+                if let Some(repo) = github_repo_of(v) {
                     add(&repo, name_of(v), "pw");
                 }
             }
@@ -2098,9 +2361,11 @@ fn mark_release(st: &Saved, repo: Option<&str>, o: &mut Map<String, Value>) {
 // ---------- payload for the UI ----------
 
 fn payload(cfg: &Config, st: &Saved, busy: bool) -> String {
+    refresh_link_hosts(st);
     let t = now();
     let community = st.community.clone().unwrap_or(Value::Null);
-    let (ranked, waiting) = rank_builds(&community);
+    let nuked = nuked_set(st);
+    let (ranked, waiting) = rank_builds(&community, &nuked);
     let decorate = |mut v: Value, rank: Option<usize>| -> Value {
         let id = id_of(&v);
         let o = v.as_object_mut().unwrap();
@@ -2111,17 +2376,20 @@ fn payload(cfg: &Config, st: &Saved, busy: bool) -> String {
             o.insert("move".into(), json!({ "prevRank": m.prev_rank, "prevScore": m.prev_score, "at": m.at }));
         }
         o.insert("hist".into(), hist_of(st, &format!("pw:{id}")));
-        let repo = o.get("repo").and_then(Value::as_str).filter(|r| valid_repo(r)).map(str::to_lowercase);
-        mark_blocked(st, repo.as_deref(), o);
-        mark_release(st, repo.as_deref(), o);
-        if let Some(repo) = repo {
+        let gh = o.get("repo").and_then(Value::as_str).filter(|r| valid_repo(r)).map(str::to_lowercase);
+        mark_blocked(st, gh.as_deref(), o);
+        mark_release(st, gh.as_deref(), o);
+        if let Some(repo) = gh {
             if let Some(c) = st.commits.get(&repo) {
                 o.insert("commit".into(), json!({ "date": c.date, "sha": c.sha, "message": c.message, "url": c.url, "src": "github" }));
             } else if let Some(p) = st.pushed.get(&repo) {
                 o.insert("commit".into(), json!({ "date": p, "src": "tracker" }));
             }
-        } else {
-            o.remove("repo");
+        }
+        if let Some(r) = o.get("repo").and_then(Value::as_str) {
+            if !public_repo(r) {
+                o.remove("repo");
+            }
         }
         v
     };
@@ -2371,5 +2639,516 @@ pub fn run(cfg: SharedConfig, send: impl Fn(String), restart: impl Fn(PathBuf), 
             Err(RecvTimeoutError::Timeout) => fetch = true,
             Err(RecvTimeoutError::Disconnected) => break,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn mode_missing_blocks_count_when_memory_unmeasured() {
+        let b = json!({
+            "rt": "off",
+            "testers": 30,
+            "lab": { "score": 50.0, "playable": true },
+            "gta": { "fps": 10.0, "render": 0.7 },
+            "need": { "memory": 1 },
+            "modes": {
+                "off": { "testers": 30, "score": 50.0, "fps": 10.0, "render": 0.7 }
+            }
+        });
+        assert!(!mode_missing(&b, "off").is_empty());
+        assert!(!mode_counts(&b, "off"));
+    }
+
+    #[test]
+    fn mode_entry_rt_without_modes_map() {
+        let b = json!({
+            "rt": "off",
+            "testers": 30,
+            "lab": { "score": 50.0, "playable": true },
+            "gta": { "fps": 10.0, "render": 0.7, "vramGb": 8, "ramGb": 16 },
+            "need": { "perf": 0, "render": 0, "memory": 0 },
+        });
+        let e = mode_entry(&b, "off").expect("rt mode uses main build");
+        assert_eq!(e["lab"]["score"].as_f64(), Some(50.0));
+        assert!(mode_counts(&b, "off"));
+    }
+
+    #[test]
+    fn mode_entry_short_omits_need() {
+        let b = json!({
+            "rt": "on",
+            "modes": {
+                "on": { "testers": 30, "score": 40.0, "fps": 5.0, "render": 0.5 }
+            }
+        });
+        let e = mode_entry(&b, "on").unwrap();
+        assert!(e.get("need").is_none());
+        assert_eq!(e["lab"]["playable"].as_bool(), Some(true));
+    }
+
+    #[test]
+    fn wt_merge_same_name_two_github_repos_stay_separate() {
+        let mut st = Saved::default();
+        st.community = Some(json!({
+            "builds": {
+                "a": {
+                    "name": "Twin",
+                    "repo": "org/one",
+                    "status": "testing",
+                    "rt": "off",
+                    "testers": 40,
+                    "gta": { "fps": 9.0, "render": 0.5, "vramGb": 8, "ramGb": 16 },
+                    "lab": { "score": 40.0, "reached": "playable", "playable": true },
+                    "modes": { "off": { "testers": 40 } },
+                    "byVendor": {}, "worksShare": 0.5, "crashesPerHour": 0.0, "byOs": {}
+                }
+            }
+        }));
+        st.bw.data = Some(json!({
+            "projects": [{
+                "name": "Twin",
+                "score": 70.0,
+                "status": "Playable",
+                "verified": true,
+                "vendor": "nvidia",
+                "url": "https://github.com/org/two",
+                "metrics": { "fps": "16", "stability": "80%", "graphics": "70%", "story": "N/A" }
+            }]
+        }));
+        let merged = wt_merge(&st, &Config::default());
+        assert_eq!(merged.iter().filter(|m| m.name.eq_ignore_ascii_case("twin")).count(), 2);
+    }
+
+    #[test]
+    fn link_allowed_host_from_data() {
+        let mut st = Saved::default();
+        st.community = Some(json!({
+            "builds": {
+                "d": {
+                    "name": "D",
+                    "repo": "git.gtahub.st/github/foo/bar",
+                    "status": "testing",
+                    "rt": "off",
+                    "testers": 1,
+                    "gta": { "fps": 1.0, "render": 0.1, "vramGb": 8, "ramGb": 16 },
+                    "lab": { "score": 1.0, "reached": "playable" },
+                    "modes": { "off": { "testers": 1 } },
+                    "byVendor": {}, "worksShare": 0.5, "crashesPerHour": 0.0, "byOs": {}
+                }
+            }
+        }));
+        st.bw.data = Some(json!({
+            "projects": [{
+                "name": "X",
+                "score": 1.0,
+                "releasesUrl": "http://evil.example/releases",
+                "metrics": { "fps": "1", "stability": "1%", "graphics": "1%", "story": "N/A" }
+            }, {
+                "name": "Y",
+                "score": 2.0,
+                "releasesUrl": "https://codefloe.com/foo",
+                "metrics": { "fps": "1", "stability": "1%", "graphics": "1%", "story": "N/A" }
+            }]
+        }));
+        refresh_link_hosts(&st);
+        assert!(link_allowed("https://git.gtahub.st/github/foo/bar"));
+        assert!(link_allowed("https://codefloe.com/foo"));
+        assert!(!link_allowed("http://codefloe.com/foo"));
+        assert!(!link_allowed("https://codefloe.com:8443/foo"));
+        assert!(!link_allowed("https://user@codefloe.com/foo"));
+    }
+
+    #[test]
+    fn mode_counts_when_every_part_measured() {
+        let b = json!({
+            "rt": "on",
+            "testers": 51,
+            "modes": {
+                "on": {
+                    "testers": 51,
+                    "gta": { "fps": 6.4, "render": 0.71, "vramGb": 14, "ramGb": 35 },
+                    "lab": { "score": 48.0, "playable": true },
+                    "need": { "perf": 0, "render": 0, "memory": 0 }
+                }
+            }
+        });
+        assert!(mode_counts(&b, "on"));
+    }
+
+    #[test]
+    fn host_repo_is_public_not_unavailable() {
+        let repo = "git.gtahub.st/github/codefloe.com--TrustNo1--Darner/releases";
+        assert!(host_repo_valid(repo));
+        assert!(!valid_repo(repo));
+        assert!(repo_of(&json!({ "repo": repo })).is_some());
+        let st = Saved::default();
+        assert!(wt_unavailable(&st, Some(repo)).is_none());
+    }
+
+    #[test]
+    fn wt_merge_same_name_darner() {
+        let host = "git.gtahub.st/github/codefloe.com--TrustNo1--Darner/releases";
+        let mut st = Saved::default();
+        st.community = Some(json!({
+            "builds": {
+                "darner": {
+                    "name": "Darner",
+                    "repo": host,
+                    "status": "testing",
+                    "rt": "off",
+                    "testers": 40,
+                    "gta": { "fps": 12.0, "render": 0.6, "vramGb": 8, "ramGb": 16 },
+                    "lab": { "score": 45.0, "reached": "playable", "playable": true },
+                    "need": { "perf": 0, "render": 0, "memory": 0 },
+                    "modes": { "off": { "testers": 40 } },
+                    "byVendor": { "AMD": { "reports": 10, "fps": 12.0 } },
+                    "worksShare": 0.6,
+                    "crashesPerHour": 0.0,
+                    "runsOn": { "gpus": [{ "name": "AMD", "works": true, "reports": 10, "fps": 12.0 }], "systems": [] }
+                }
+            }
+        }));
+        st.bw.data = Some(json!({
+            "projects": [{
+                "name": "Darner",
+                "score": 70.0,
+                "status": "Playable",
+                "verified": true,
+                "vendor": "nvidia",
+                "url": "https://github.com/tyr0nsur/Darner",
+                "metrics": { "fps": "16", "stability": "80%", "graphics": "70%", "story": "N/A" }
+            }]
+        }));
+        let cfg = Config::default();
+        let merged = wt_merge(&st, &cfg);
+        let darner = merged.iter().find(|m| m.name.eq_ignore_ascii_case("darner")).expect("single Darner");
+        assert_eq!(merged.iter().filter(|m| m.name.eq_ignore_ascii_case("darner")).count(), 1);
+        assert_eq!(darner.repo.as_deref(), Some("tyr0nsur/Darner"));
+        assert!(darner.pw.is_some());
+        assert!(darner.bw.is_some());
+    }
+
+    #[test]
+    fn rank_builds_skips_nuked() {
+        let c = json!({
+            "builds": {
+                "gone": {
+                    "name": "Gone",
+                    "status": "testing",
+                    "rt": "off",
+                    "testers": 40,
+                    "gta": { "fps": 9.0, "render": 0.5, "vramGb": 8, "ramGb": 16 },
+                    "lab": { "score": 40.0, "reached": "playable", "playable": true },
+                    "modes": { "off": { "testers": 40 } },
+                    "byVendor": {}, "worksShare": 0.5, "crashesPerHour": 0.0, "byOs": {}
+                },
+                "stay": {
+                    "name": "Stay",
+                    "status": "testing",
+                    "rt": "off",
+                    "testers": 40,
+                    "gta": { "fps": 9.0, "render": 0.5, "vramGb": 8, "ramGb": 16 },
+                    "lab": { "score": 39.0, "reached": "playable", "playable": true },
+                    "modes": { "off": { "testers": 40 } },
+                    "byVendor": {}, "worksShare": 0.5, "crashesPerHour": 0.0, "byOs": {}
+                }
+            }
+        });
+        let nuked: HashSet<String> = ["gone".into()].into_iter().collect();
+        let (ranked, waiting) = rank_builds(&c, &nuked);
+        assert_eq!(ranked.len(), 1);
+        assert_eq!(id_of(&ranked[0]), "stay");
+        assert!(waiting.is_empty());
+    }
+
+    #[test]
+    fn bw_vendor_array_in_merge() {
+        let mut st = Saved::default();
+        st.bw.data = Some(json!({
+            "projects": [{
+                "name": "JAXE",
+                "score": 80.0,
+                "status": "Playable",
+                "verified": true,
+                "vendor": ["nvidia", "amd"],
+                "url": "https://github.com/eikkapine/jaxe",
+                "metrics": { "fps": "20", "stability": "70%", "graphics": "80%", "story": "N/A" }
+            }]
+        }));
+        let merged = wt_merge(&st, &Config::default());
+        let jaxe = merged.first().unwrap();
+        assert!(jaxe.vendors.iter().any(|v| v == "NVIDIA"));
+        assert!(jaxe.vendors.iter().any(|v| v == "AMD"));
+    }
+
+    #[test]
+    fn config_default_last_window_at_zero() {
+        assert_eq!(Config::default().last_window_at, 0);
+    }
+
+    #[test]
+    fn config_deserialize_without_last_window_at() {
+        let c: Config = serde_json::from_str(r#"{"interval_min":15}"#).unwrap();
+        assert_eq!(c.last_window_at, 0);
+    }
+
+    #[test]
+    fn touch_last_window_at_updates_only_field() {
+        let mut c = Config::default();
+        c.last_window_at = 1_700_000_000;
+        let v = c.public();
+        assert_eq!(v["last_window_at"].as_u64(), Some(1_700_000_000));
+    }
+
+    #[test]
+    fn window_shown_sets_last_window_at() {
+        let mut c = Config::default();
+        set_last_window_shown(&mut c, 1_800_000_000);
+        assert_eq!(c.last_window_at, 1_800_000_000);
+    }
+
+    #[test]
+    fn config_after_reset_settings_keeps_visit_markers() {
+        let mut c = Config::default();
+        c.interval_min = 99;
+        c.last_version = "1.5.0".into();
+        c.last_window_at = 1_700_000_000;
+        c.favorites = vec!["build-a".into()];
+        let r = config_after_reset_settings(&c);
+        assert_eq!(r.favorites, c.favorites);
+        assert_eq!(r.last_version, "1.5.0");
+        assert_eq!(r.last_window_at, 1_700_000_000);
+        assert_eq!(r.interval_min, Config::default().interval_min);
+    }
+
+    fn live_data_dir() -> PathBuf {
+        std::env::var("WATCHER_LIVE_DATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| PathBuf::from(format!("{}\\watcher-live-data", std::env::temp_dir().to_string_lossy())))
+    }
+
+    fn ensure_live_data_files(dir: &Path) {
+        fs::create_dir_all(dir).ok();
+        let agent = agent();
+        for (name, url) in [
+            ("community.json", "https://portwatch-vi.xyz/data/community.json"),
+            ("tracker.json", "https://portwatch-vi.xyz/data/tracker.json"),
+            ("builds.js", "https://buildwatch.online/builds.js"),
+        ] {
+            let path = dir.join(name);
+            if path.is_file() {
+                continue;
+            }
+            let Ok(Some((body, _))) = get(&agent, url, None, None) else { continue };
+            let _ = fs::write(&path, body);
+        }
+    }
+
+    /// RFC 3339 UTC from a unix timestamp (fixture release dates only).
+    fn iso_utc_rfc3339(secs: u64) -> String {
+        let z = (secs / 86400) as i64 + 719468;
+        let era = if z >= 0 { z } else { z - 146096 } / 146097;
+        let doe = z - era * 146097;
+        let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+        let mut y = yoe + era * 400;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let d = doy - (153 * mp + 2) / 5 + 1;
+        let m = if mp < 10 { mp + 3 } else { mp - 9 };
+        if mp >= 10 {
+            y += 1;
+        }
+        format!("{y:04}-{m:02}-{d:02}T18:00:00Z")
+    }
+
+    fn fixture_saved_live() -> (Saved, Vec<String>) {
+        let empty = (Saved::default(), Vec::new());
+        let dir = live_data_dir();
+        ensure_live_data_files(&dir);
+        let community_path = dir.join("community.json");
+        let tracker_path = dir.join("tracker.json");
+        let builds_path = dir.join("builds.js");
+        if !community_path.is_file() || !tracker_path.is_file() || !builds_path.is_file() {
+            return empty;
+        }
+        let Ok(community) = fs::read_to_string(&community_path).and_then(|s| serde_json::from_str::<Value>(&s).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))) else {
+            return empty;
+        };
+        let Ok(tracker) = fs::read_to_string(&tracker_path).and_then(|s| serde_json::from_str::<Value>(&s).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))) else {
+            return empty;
+        };
+        let Ok(bw_body) = fs::read_to_string(&builds_path) else {
+            return empty;
+        };
+        let Ok(bw) = bw_parse(&bw_body) else {
+            return empty;
+        };
+        let nuked: HashSet<String> = tracker["nukedBuilds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|n| n["lab"].as_str().map(String::from))
+            .collect();
+        let t = now();
+        let mut st = Saved::default();
+        st.community = Some(community);
+        st.bw.data = Some(bw);
+        st.pw_nuked = nuked.iter().cloned().collect();
+        st.checked_at = t;
+        st.ok_at = t;
+        st.tracker_updated = tracker.get("updated").and_then(Value::as_str).map(String::from);
+        let (ranked, _) = rank_builds(st.community.as_ref().unwrap(), &nuked);
+        let wt = wt_ranked(&st, &Config::default());
+        let wt0 = wt.first().and_then(|v| v["id"].as_str()).map(String::from);
+        let pw0 = ranked.first().map(|v| id_of(v).to_string());
+        let mut fixture_favs = Vec::new();
+        if let Some(id) = wt0.clone().or(pw0.clone()) {
+            fixture_favs.push(id);
+        }
+        for (i, b) in ranked.iter().take(4).enumerate() {
+            let id = id_of(b);
+            let score = score_of(b);
+            let key = format!("pw:{id}");
+            let then = t.saturating_sub(7200 - i as u64 * 300);
+            st.hist.insert(
+                key,
+                vec![[then as f64, score - 2.0 - i as f64], [t as f64, score]],
+            );
+            if i == 0 {
+                st.moves.insert(
+                    id.into(),
+                    Move {
+                        prev_rank: Some(i + 2),
+                        prev_score: Some(score - 1.5),
+                        at: t - 1800,
+                    },
+                );
+            }
+        }
+        for (i, b) in wt.iter().take(3).enumerate() {
+            let id = b["id"].as_str().unwrap_or_default();
+            let score = b["score"].as_f64().unwrap_or(50.0);
+            st.hist
+                .entry(id.to_string())
+                .or_insert_with(|| vec![[(t - 9000) as f64, score - 3.0], [t as f64, score]]);
+            if i == 1 {
+                st.wt_moves.insert(
+                    id.to_string(),
+                    Move {
+                        prev_rank: Some(3),
+                        prev_score: Some(score - 0.8),
+                        at: t - 1200,
+                    },
+                );
+            }
+        }
+        st.events.push(Ev {
+            t: t - 600,
+            kind: "rank".into(),
+            text: String::new(),
+            id: pw0.clone(),
+            code: Some("rank.move".into()),
+            args: vec!["Δ".into()],
+            src: "pw".into(),
+        });
+        st.events.push(Ev {
+            t: t - 500,
+            kind: "rank".into(),
+            text: String::new(),
+            id: wt0,
+            code: Some("rank.move".into()),
+            args: vec![],
+            src: "wt".into(),
+        });
+        if let Some(r) = wt.iter().skip(3).find(|v| v.get("repo").and_then(Value::as_str).is_some()) {
+            let repo = r["repo"].as_str().unwrap().to_lowercase();
+            let rel_iso = iso_utc_rfc3339(t.saturating_sub(86400 * 4));
+            st.releases.insert(
+                repo.clone(),
+                Release {
+                    id: "v1.2.0".into(),
+                    title: "v1.2.0".into(),
+                    url: format!("https://github.com/{repo}/releases/tag/v1.2.0"),
+                    date: rel_iso.clone(),
+                    etag: None,
+                },
+            );
+            st.release_alerts.push(ReleaseAlert {
+                name: r["name"].as_str().unwrap_or("Build").into(),
+                repo: repo.clone(),
+                title: "v1.2.0".into(),
+                url: format!("https://github.com/{repo}/releases/tag/v1.2.0"),
+                date: rel_iso,
+                t: t - 400,
+            });
+        }
+        (st, fixture_favs)
+    }
+
+    #[test]
+    fn write_ui_fixture_json() {
+        let t = now();
+        let mut cfg = Config::default();
+        cfg.pw_enabled = true;
+        cfg.bw_enabled = true;
+        cfg.view = "wt".into();
+        cfg.last_window_at = t.saturating_sub(7200);
+        let (st, fixture_favs) = fixture_saved_live();
+        if !fixture_favs.is_empty() {
+            cfg.favorites = fixture_favs;
+        }
+        if st.community.is_none() {
+            cfg.last_window_at = t.saturating_sub(3600);
+        }
+        let json = payload(&cfg, &st, false);
+        let out = PathBuf::from("target/ui-fixture.json");
+        fs::create_dir_all("target").expect("target dir");
+        fs::write(&out, &json).expect("write fixture");
+        assert!(json.contains("last_window_at"), "fixture must expose last_window_at");
+        assert!(json.contains("\"wt\""), "fixture must include wt payload");
+    }
+
+    #[test]
+    fn live_rank_snapshot() {
+        let dir = std::env::var("WATCHER_LIVE_DATA").unwrap_or_else(|_| format!("{}\\watcher-live-data", std::env::temp_dir().to_string_lossy()));
+        let community_path = PathBuf::from(&dir).join("community.json");
+        let tracker_path = PathBuf::from(&dir).join("tracker.json");
+        let builds_path = PathBuf::from(&dir).join("builds.js");
+        if !community_path.is_file() || !tracker_path.is_file() || !builds_path.is_file() {
+            eprintln!("live data missing in {dir}, skipping assertions");
+            return;
+        }
+        let community: Value = serde_json::from_str(&fs::read_to_string(community_path).unwrap()).unwrap();
+        let tracker: Value = serde_json::from_str(&fs::read_to_string(tracker_path).unwrap()).unwrap();
+        let bw_body = fs::read_to_string(builds_path).unwrap();
+        let nuked: HashSet<String> = tracker["nukedBuilds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|n| n["lab"].as_str().map(String::from))
+            .collect();
+        assert!(validate_community(&community).is_ok());
+        let (ranked, _) = rank_builds(&community, &nuked);
+        assert_eq!(ranked.len(), 16, "PortWatch ranked count");
+        let whip = ranked.iter().find(|v| id_of(v) == "whiplash-amd").expect("whiplash-amd ranked");
+        assert_eq!(whip["rt"].as_str(), Some("on"));
+        assert!((score_of(whip) - 48.0).abs() < 0.05);
+        let mut st = Saved::default();
+        st.community = Some(community);
+        let bw = bw_parse(&bw_body).unwrap_or_else(|e| panic!("builds.js: {}", e.text));
+        st.bw.data = Some(bw);
+        st.pw_nuked = nuked.iter().cloned().collect();
+        let cfg = Config::default();
+        let wt = wt_ranked(&st, &cfg);
+        assert_eq!(wt.iter().filter(|v| v["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case("darner"))).count(), 1);
+        assert!(wt.iter().any(|v| v["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case("darner")) && v["unavailable"].is_null()));
+        let jaxe = wt.iter().find(|v| v["name"].as_str() == Some("JAXE")).expect("JAXE in wt ranking");
+        let vendors: Vec<_> = jaxe["vendors"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        assert!(vendors.contains(&"AMD"));
+        assert!(vendors.contains(&"NVIDIA"));
     }
 }

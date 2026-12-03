@@ -25,27 +25,31 @@
 
 Two sites keep public leaderboards of the community builds trying to run GTA VI on PC. [PortWatch VI](https://portwatch-vi.xyz/) ranks them with scores reported by its Lab testers; [BuildWatch](https://buildwatch.online/) tests them on its own PC and scores them its way. Watcher reads the data each site uses, ranks the builds the same way they do, and runs quietly in the notification area. When a build changes rank, gains or loses score, enters or leaves a race, or when its repository gets a new commit, you get a Windows notification.
 
+The window opens on a **since your last visit** summary, shows the race leader on one line, then your **which build for your PC** recommendations, and the full race as a **list with a detail panel**: pick a build to see scores, metrics, PC fit and more in tabs. On a narrow window the detail opens as an overlay; on a wide one it stays beside the list. **↑** and **↓** move the selection, **Enter** opens the detail overlay, **Esc** closes it, and **F** opens **Filters**.
+
 The two sites score builds in different ways, so their numbers can't be compared directly. Watcher keeps a view for each site as it publishes it, and adds a third one: its own **Watcher ranking**, which brings both sites' measures onto one scale, combines them according to how much each can be trusted, and recommends builds for low-end, mid-range and high-end PCs.
 
-It is a single 2.5 MB executable. There is nothing to install, no background service, and no account to create.
+It is a single 2.6 MB executable. There is nothing to install, no background service, and no account to create.
 
 ## Features
 
 - **Watcher ranking** — one score per build, computed from both sites' measures (progress, frame rate, stability, graphics, story) with a confidence level, and each site's own score shown next to it. [How it is calculated](#the-watcher-score).
-- **Recommendations by PC** — the best builds for low-end (8 GB VRAM), mid-range (12 GB) and high-end (16 GB+) PCs, separately for NVIDIA and AMD. When no build has been tested for a combination, Watcher says so instead of guessing.
-- **Score history** — every score change is kept, and each card shows a small line of how the build has moved, in all three views.
+- **Recommendations by PC** — the best builds for low-end (8 GB VRAM), mid-range (12 GB) and high-end (16 GB+) PCs, separately for NVIDIA and AMD, in a compact block under the leader. When no build has been tested for a combination, Watcher says so instead of guessing.
+- **Score history** — every score change is kept, and the detail panel shows a small line of how the build has moved, in all three views.
 - **Three views, one at a time** — a switch at the top moves between the Watcher, PortWatch VI and BuildWatch views. Each site keeps its own ranking, change log, error handling and colour scheme, and Watcher remembers which view you had open.
-- **PortWatch VI view** — every build being tested in PortWatch Lab, ranked by community score, with its progress bar, milestones (exe runs → playable), frame rate, render quality, VRAM use and crash rate.
-- **Filters by GPU brand and system** — in the PortWatch VI and BuildWatch views, show only builds that run on AMD or NVIDIA, Windows or Linux. PortWatch builds use the site's own "runs on" rule (5+ reports, at least half the best frame rate); a brand where a build runs badly is shown struck through.
-- **Builds' own releases** — every card shows the build's latest GitHub release, with a link to it. When a build you starred publishes a new one, Watcher tells you clearly: a notification that stays on screen with a "See the release" button, and a banner at the top of the window until you dismiss it. Releases are read from GitHub's public release feed, so they don't count against the API's hourly limit.
-- **Taken-down repositories** — when GitHub blocks a build's repository (HTTP 451, usually a DMCA takedown) or it disappears, the card says so and the change log records it; Watcher then checks it only once a day.
+- **List and detail** — the race is a scrollable list; the detail panel shows the selected build's scores, metrics, PC compatibility, releases, commits and change log in tabs.
+- **Since your last visit** — when you reopen the window, a short list sums up rank and score moves, new builds, and releases since you last had it open.
+- **PortWatch VI view** — every build being tested in PortWatch Lab, ranked by community score; the detail panel has progress, milestones (exe runs → playable), frame rate, render quality, VRAM use and crash rate.
+- **Filters** — one **Filters** button opens GPU brand and system choices. In the Watcher view you can limit the race to NVIDIA or AMD builds. In PortWatch VI and BuildWatch, show only builds that run on AMD or NVIDIA, Windows or Linux. PortWatch builds use the site's own "runs on" rule (5+ reports, at least half the best frame rate); a brand where a build runs badly is shown struck through.
+- **Builds' own releases** — the detail panel shows the build's latest GitHub release, with a link to it. When a build you starred publishes a new one, Watcher tells you clearly: a notification that stays on screen with a "See the release" button, and a banner at the top of the window until you dismiss it. Releases are read from GitHub's public release feed, so they don't count against the API's hourly limit.
+- **Taken-down repositories** — when GitHub blocks a build's repository (HTTP 451, usually a DMCA takedown) or it disappears, the list marks it and the change log records it; Watcher then checks it only once a day.
 - **One-click updates** — Watcher checks GitHub for a new release at start and every 6 hours. The "Update" button at the top downloads it, checks it against the SHA-256 published with the release (nothing is installed if it doesn't match), replaces the executable and restarts. After each update, a short window sums up what's new.
 - **Unavailable repositories panel** — a button in the top bar (with a count) opens the list of every build whose code can't be reached: DMCA takedowns, removals for GitHub Terms of Service violations, deleted or private repositories, and builds that were never published. It combines what Watcher sees on GitHub (with a link to GitHub's DMCA notice when there is one), what PortWatch VI's tracker documents (including projects outside the race, with its own explanation) and BuildWatch's builds without a repository, and it updates at every check.
-- **BuildWatch view** — the site's builds ranked by its score, with status, GPU vendor, *verified* or *estimated* label, story / stability / graphics / FPS metrics and the pros and cons the site lists. Tabs for All, NVIDIA, AMD and the site's low-end ranking.
-- **Last commit per build** — date, hash and message of the latest commit on each build's GitHub repository, colour-coded by freshness. Sort the race by most recent commit in one click.
+- **BuildWatch view** — the site's builds ranked by its score; the detail panel shows status, GPU vendor, *verified* or *estimated* label, story / stability / graphics / FPS metrics, pros and cons, and a link to the build's Releases page on BuildWatch. Tabs for All, NVIDIA, AMD and the site's low-end ranking.
+- **Last commit per build** — date, hash and message of the latest commit on each build's GitHub repository, colour-coded by freshness, in the detail panel. Sort the race by most recent commit from **Filters**.
 - **Notifications** — native Windows notifications for rank changes, score changes, status changes (BuildWatch), new builds, builds leaving the race and new commits. Choose which sites send them, turn each kind on or off, and filter by minimum score change, top N or favourites. Each notification names its site.
 - **Favourites** — star the builds you care about and filter both the view and the notifications.
-- **Change log** — a history of everything that moved, with a badge on each card for 24 hours after a change.
+- **Change log** — a history of everything that moved, with a badge on each list row for 24 hours after a change.
 - **Light on your PC** — conditional requests (`ETag`) mean an unchanged check costs almost nothing, for the sites and for your connection. When the window is closed to the tray, its web engine is shut down entirely, so Watcher runs in about 30 MB of memory in the background.
 - **Clear error handling** — a temporary network problem keeps the last data on screen with an "offline" notice. If the site's data format changes, Watcher stops, says so plainly and does not send false alerts.
 - **English and French** — follows the Windows display language by default, switchable in Settings.
@@ -99,8 +103,10 @@ No Visual C++ redistributable is needed: the C runtime is linked into the execut
 | Open the window | Left-click the tray icon, or run `Watcher.exe` again |
 | Check right away | **Refresh** button, or tray menu → *Check now* |
 | Mute notifications | Tray menu → *Mute notifications* |
-| Follow a build | Click the star next to its name |
-| Sort by activity | **Last commit** chip above the race |
+| Follow a build | Click the star next to its name in the list |
+| Open build detail | Click a row, or **↑** / **↓** then **Enter** on a narrow window |
+| Close detail overlay | **Esc** or **← Back** |
+| Filters and sort | **F** or the **Filters** button |
 | Quit | Tray menu → *Quit* |
 
 Clicking a notification brings the window to the front. Links in the window (repositories, commits) open in your default browser.
@@ -142,7 +148,7 @@ Everything is editable from the **Settings** panel. Settings are stored in `%APP
 | `autostart` | `false` | Start with Windows |
 | `start_minimized` | `false` | Start hidden in the notification area |
 | `close_to_tray` | `true` | The close button hides the window instead of quitting |
-| `compact`, `animations`, `glow`, `show_waiting` | | Display options |
+| `animations`, `glow`, `show_waiting` | | Display options |
 
 ### GitHub token
 
